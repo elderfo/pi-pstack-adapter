@@ -32,6 +32,24 @@ run in Pi since the 0.15.46 fix. `poteto-help`'s `statechart` row now names Lean
 Upstream's `TERMS` list and Claude Code harness did not change, so the host mapping did not
 change. No `0.15.49` skill ran end to end.
 
+On 2026-11-29 the release check verified pstack `0.15.49` at
+`4d5593ed7f5d978ab643800443aad3d8c131d289` on native Windows (machine label `DESKTOP-Q6BA21A`, where
+`hostname` prints `iracing-ui`, from Git Bash on MINGW64) with Git for Windows 2.56.1.windows.1,
+Node 22.23.2, and Pi 1.7.0, at adapter commit `a6262a05d214c89b6b3a0fcbe5e5600903ceba4c`:
+
+- The type check passes. The unit suite runs 262 tests: 258 pass, none fail, and 4 skip. The
+  integration suite runs 20 tests: 18 pass, none fail, and 2 skip. All six skips are
+  symbolic-link tests, which narrow on Windows because it allows symbolic links only in Developer
+  Mode or for an administrator.
+- The probe on an LF export of the certified commit matches Linux: 60 skills, two agents, no
+  diagnostics, 58 bodies byte-identical, `setup-pstack` replaced, and none mismatched.
+- The isolated install passes with the CLIProxyAPI scratch copy described below, run with
+  `PISTACK_ALLOW_BOOTSTRAP` unset: 60 skills, with no `subagent` or `ask_user`.
+- No `executables` entry changed. Git Bash finds `statechart`'s gates `node`, `sh`, `dirname`,
+  and `sed`; Git for Windows bundles `sh`, `dirname`, and `sed`, and `node` is a separate install.
+  The Lean mode's `lean` and `lake` were not found, and Git for Windows bundles neither. Git for
+  Windows 2.56.1 has no `/mingw64` directory; its bundled `curl` is in `/ucrt64/bin`.
+
 pstack `0.15.48` was certified on Linux by the unattended release check. Upstream added one
 skill, `reframe`, and removed none; no agent changed and no existing tier changed. `reframe` is a
 manual, prompt-only skill that teaches the expert terms for what the user is building and
