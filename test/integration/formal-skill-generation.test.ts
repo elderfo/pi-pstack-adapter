@@ -68,7 +68,7 @@ test("the formal verification maintenance wrapper preserves manual invocation an
   }
 });
 
-test("the statechart wrapper preserves manual invocation, its nested scripts, and gates on its launcher's tools", (t) => {
+test("the statechart wrapper preserves manual invocation, its nested TLA+ and Lean scripts, and gates on its launcher's tools", (t) => {
   const scratch = join(import.meta.dirname, "..", "..", ".work", "scratch");
   mkdirSync(scratch, { recursive: true });
   const root = mkdtempSync(join(scratch, "statechart-wrapper-"));
@@ -79,6 +79,9 @@ test("the statechart wrapper preserves manual invocation, its nested scripts, an
       "scripts/statechart.ts": "// fixture\nexport {};\n",
       "scripts/passes/reach.ts": "// fixture\nexport {};\n",
       "scripts/test/corpus/Counter/Counter.cfg": "SPECIFICATION Spec\n",
+      "scripts/lean/Extract.lean": "import Lean\n\nopen Lean Elab\n",
+      "scripts/lean/passes/fold.ts": "// fixture\nexport {};\n",
+      "scripts/test/lean-corpus/Clean/Clean.lean": "theorem clean : ∀ n : Nat, n + 0 = n := by\n  intro n\n  rfl\n",
       "references/render.md": "# Render a chart\n",
     };
     const pluginDir = writePluginFixture(root, { skills: [{

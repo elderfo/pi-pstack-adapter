@@ -37,7 +37,7 @@ test("sharpen is native after its pstack 0.15.36 end-to-end run returned a rewri
   assert.ok(docsSection("native")?.includes(docsRow("sharpen") ?? "\0"));
 });
 
-test("statechart stays experimental at pstack 0.15.46, whose scripts start no /bin/sh, and names its gates and TLC sources", () => {
+test("statechart stays experimental at pstack 0.15.49, whose scripts start no /bin/sh, and names its gates, TLC sources, and ungated Lean mode", () => {
   const entry = entryFor("statechart");
   assert.equal(entry.tier, "experimental");
   assert.deepEqual(entry.capabilities, []);
@@ -61,6 +61,12 @@ test("statechart stays experimental at pstack 0.15.46, whose scripts start no /b
   assert.doesNotMatch(entry.note ?? "", /expected to fail/);
   assert.match(entry.note ?? "", /`--ignore-scripts`/);
   assert.match(entry.note ?? "", /does not skip the `mise` lookup or install of Java/);
+  assert.match(entry.note ?? "", /Since pstack 0\.15\.49 the same command also takes `FILE\.lean THEOREM/);
+  assert.match(entry.note ?? "", /`LEAN_SYSROOT`, then `lean` and `lake` on PATH, then a checksum-pinned `mise` `http:lean` install, which needs the network and has no Windows asset\./);
+  assert.match(entry.note ?? "", /Lean is needed only for `\.lean` inputs, so it is not gated\./);
+  assert.match(entry.note ?? "", /`lake setup-file` in place/);
+  assert.match(entry.note ?? "", /The Lean path has not run in Pi on any platform\./);
+  assert.ok(!entry.executables.includes("lean") && !entry.executables.includes("lake"));
   const docs = readFileSync(join(import.meta.dirname, "..", "docs", "compatibility.md"), "utf8");
   const row = docs.split("\n").find((line) => line.startsWith("| `statechart` |"));
   assert.equal(row, `| \`statechart\` | \`/skill:pistack-statechart\` | - | \`node\`, \`sh\`, \`dirname\`, \`sed\` | ${entry.note} |`);
