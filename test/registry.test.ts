@@ -65,6 +65,8 @@ test("statechart stays experimental at pstack 0.15.49, whose scripts start no /b
   assert.match(entry.note ?? "", /`LEAN_SYSROOT`, then `lean` and `lake` on PATH, then a checksum-pinned `mise` `http:lean` install, which needs the network and has no Windows asset\./);
   assert.match(entry.note ?? "", /Lean is needed only for `\.lean` inputs, so it is not gated\./);
   assert.match(entry.note ?? "", /`lake setup-file` in place/);
+  assert.match(entry.note ?? "", /up to four files: `lemmas\.mmd`, `report\.md`, `facts\.json`, and `proof\.mmd` when the theorem has tactic steps/);
+  assert.match(entry.note ?? "", /It elaborates every `\.lean` input, a standalone file or a package's code, with full process permissions/);
   assert.match(entry.note ?? "", /The Lean path has not run in Pi on any platform\./);
   assert.ok(!entry.executables.includes("lean") && !entry.executables.includes("lake"));
   const docs = readFileSync(join(import.meta.dirname, "..", "docs", "compatibility.md"), "utf8");
