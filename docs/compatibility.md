@@ -30,6 +30,24 @@ the root `<svg>` element. Its scripts did not change, so it needs no new executa
 `experimental`. Upstream's `TERMS` list and Claude Code harness did not change, so the host
 mapping did not change. No `0.15.50` skill ran end to end.
 
+On 2026-12-01 the release check verified pstack `0.15.50` at
+`43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9` on native Windows (machine label `DESKTOP-Q6BA21A`, where
+`hostname` prints `iracing-ui`, from Git Bash on MINGW64) with Git for Windows 2.56.1.windows.1,
+Node 22.23.2, and Pi 1.7.0, at adapter commit `af30dedb43766c25ebf501e05230784d22f599ae`:
+
+- The type check passes. The unit suite runs 262 tests: 258 pass, none fail, and 4 skip. The
+  integration suite runs 20 tests: 18 pass, none fail, and 2 skip. All six skips are
+  symbolic-link tests, which narrow on Windows because it allows symbolic links only in Developer
+  Mode or for an administrator.
+- The probe on an LF export of the certified commit matches Linux: 60 skills, two agents, no
+  diagnostics, 58 bodies byte-identical, `setup-pstack` replaced, and none mismatched.
+- The isolated install passes with the CLIProxyAPI scratch copy described below, run with
+  `PISTACK_ALLOW_BOOTSTRAP` unset: 60 skills, with no `subagent` or `ask_user`.
+- No `executables` entry changed. Git Bash finds `statechart`'s gates `node`, `sh`, `dirname`,
+  and `sed`; Git for Windows bundles `sh`, `dirname`, and `sed`, and `node` is a separate install.
+  `taskkill` ships with Windows. The Lean mode's `lean` and `lake`, and `java`, were not found, and
+  Git for Windows bundles none of them.
+
 pstack `0.15.49` was certified on Linux by the unattended release check. No skill or agent was
 added or removed, and no tier changed. `statechart` gained a Lean 4 mode: the same command takes
 `FILE.lean THEOREM` and draws the proof's lemma dependencies and proof tree as Mermaid, marking
