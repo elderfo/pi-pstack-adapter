@@ -37,7 +37,7 @@ test("sharpen is native after its pstack 0.15.36 end-to-end run returned a rewri
   assert.ok(docsSection("native")?.includes(docsRow("sharpen") ?? "\0"));
 });
 
-test("statechart stays experimental at pstack 0.15.49, whose scripts start no /bin/sh, and names its gates, TLC sources, and ungated Lean mode", () => {
+test("statechart stays experimental at pstack 0.15.50, whose scripts start no /bin/sh, and names its gates, TLC sources, and ungated Lean mode", () => {
   const entry = entryFor("statechart");
   assert.equal(entry.tier, "experimental");
   assert.deepEqual(entry.capabilities, []);
@@ -67,6 +67,8 @@ test("statechart stays experimental at pstack 0.15.49, whose scripts start no /b
   assert.match(entry.note ?? "", /`lake setup-file` in place/);
   assert.match(entry.note ?? "", /up to four files: `lemmas\.mmd`, `report\.md`, `facts\.json`, and `proof\.mmd` when the theorem has tactic steps/);
   assert.match(entry.note ?? "", /It elaborates every `\.lean` input, a standalone file or a package's code, with full process permissions/);
+  assert.match(entry.note ?? "", /Since pstack 0\.15\.50 the body tells the agent to copy a Lake package into a temporary folder before a run/);
+  assert.match(entry.note ?? "", /The scripts did not change at 0\.15\.50\./);
   assert.match(entry.note ?? "", /The Lean path has not run in Pi on any platform\./);
   assert.ok(!entry.executables.includes("lean") && !entry.executables.includes("lake"));
   const docs = readFileSync(join(import.meta.dirname, "..", "docs", "compatibility.md"), "utf8");
