@@ -38,6 +38,24 @@ did not change, so it needs no new executable and stays `experimental`. Upstream
 Claude Code harness did not change, so the host mapping did not change. No `0.15.51` skill ran end
 to end.
 
+On 2026-12-04 the release check verified pstack `0.15.51` at
+`eae858f3b0c8f6feb1cc2b37095d13133261fc58` on native Windows (machine label `DESKTOP-Q6BA21A`, where
+`hostname` prints `iracing-ui`, from Git Bash on MINGW64) with Git for Windows 2.56.1.windows.1,
+Node 22.23.2, and Pi 1.7.0, at adapter commit `7d3c8f40838aa5c24dc063a561e544ee09a32cc0`:
+
+- The type check passes. The unit suite runs 264 tests: 260 pass, none fail, and 4 skip. The
+  integration suite runs 21 tests: 19 pass, none fail, and 2 skip. All six skips are
+  symbolic-link tests, which narrow on Windows because it allows symbolic links only in Developer
+  Mode or for an administrator.
+- The probe on an LF export of the certified commit matches Linux: 61 skills, two agents, no
+  diagnostics, 59 bodies byte-identical, `setup-pstack` replaced, and none mismatched.
+- The isolated install passes with the CLIProxyAPI scratch copy described below, run with
+  `PISTACK_ALLOW_BOOTSTRAP` unset: 61 skills, with no `subagent` or `ask_user`. Two earlier runs
+  failed when GitHub rate-limited the download with HTTP 429.
+- No `executables` entry changed; `no-prose` gates on none. Git Bash finds `statechart`'s gates;
+  Git for Windows bundles `sh`, `dirname`, and `sed`, and `node` is a separate install.
+  `poteto-mode`'s `git` is bundled, and `gh` is a separate install.
+
 pstack `0.15.49` was certified on Linux by the unattended release check. No skill or agent was
 added or removed, and no tier changed. `statechart` gained a Lean 4 mode: the same command takes
 `FILE.lean THEOREM` and draws the proof's lemma dependencies and proof tree as Mermaid, marking
