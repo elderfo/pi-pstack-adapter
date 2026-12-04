@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. release-please writes new entries from Conventional Commit PR titles.
 
+## [0.14.0](https://github.com/elderfo/pi-pstack-adapter/compare/v0.13.0...v0.14.0) (2026-12-04)
+
+
+### Features
+
+* **pstack:** certify pstack 0.15.49 ([#54](https://github.com/elderfo/pi-pstack-adapter/issues/54)) ([48df099](https://github.com/elderfo/pi-pstack-adapter/commit/48df099ab99ae43a34dd60660e25c888aa9db03d))
+* **pstack:** certify pstack 0.15.51 with no-prose ([#57](https://github.com/elderfo/pi-pstack-adapter/issues/57)) ([b2de69d](https://github.com/elderfo/pi-pstack-adapter/commit/b2de69d5a0c80e3076d9974201dad92695fc74a4))
+
 ## [0.13.0](https://github.com/elderfo/pi-pstack-adapter/compare/v0.12.0...v0.13.0) (2026-11-24)
 
 
