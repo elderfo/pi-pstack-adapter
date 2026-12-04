@@ -85,6 +85,7 @@ test("pins to previously certified pstack commits lose tested trust", () => {
     "e58dd043600587dbaf58ba315e7f2b38373eeb43",
     "aaeb0ea3a0584995aa8f55ce44c6c5259414b896",
     "ca782ed8b3c2c521cead8e1720d55c3a5dbf2347",
+    "4d5593ed7f5d978ab643800443aad3d8c131d289",
   ]) {
     const previous = mergeConfig([layer("global", { pinnedCommit: commit })]);
     assert.equal(trustOf(previous), "untested-ref", commit);

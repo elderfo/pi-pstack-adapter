@@ -1,9 +1,9 @@
 export const CERTIFIED = {
   repo: "https://github.com/cursor/plugins",
   ref: "main",
-  commit: "4d5593ed7f5d978ab643800443aad3d8c131d289",
+  commit: "eae858f3b0c8f6feb1cc2b37095d13133261fc58",
   pluginPath: "pstack",
-  pstackVersion: "0.15.49",
-  skillCount: 59,
+  pstackVersion: "0.15.51",
+  skillCount: 60,
   agentCount: 2,
 } as const;
