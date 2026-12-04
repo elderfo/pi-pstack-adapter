@@ -37,7 +37,7 @@ test("sharpen is native after its pstack 0.15.36 end-to-end run returned a rewri
   assert.ok(docsSection("native")?.includes(docsRow("sharpen") ?? "\0"));
 });
 
-test("statechart stays experimental at pstack 0.15.49, whose scripts start no /bin/sh, and names its gates, TLC sources, and ungated Lean mode", () => {
+test("statechart stays experimental at pstack 0.15.51, whose scripts start no /bin/sh, and names its gates, TLC sources, and ungated Lean mode", () => {
   const entry = entryFor("statechart");
   assert.equal(entry.tier, "experimental");
   assert.deepEqual(entry.capabilities, []);
@@ -67,6 +67,8 @@ test("statechart stays experimental at pstack 0.15.49, whose scripts start no /b
   assert.match(entry.note ?? "", /`lake setup-file` in place/);
   assert.match(entry.note ?? "", /up to four files: `lemmas\.mmd`, `report\.md`, `facts\.json`, and `proof\.mmd` when the theorem has tactic steps/);
   assert.match(entry.note ?? "", /It elaborates every `\.lean` input, a standalone file or a package's code, with full process permissions/);
+  assert.match(entry.note ?? "", /Since pstack 0\.15\.50 the body tells the agent to copy a Lake package into a temporary folder before a run/);
+  assert.match(entry.note ?? "", /The scripts did not change at 0\.15\.50 or 0\.15\.51\./);
   assert.match(entry.note ?? "", /The Lean path has not run in Pi on any platform\./);
   assert.ok(!entry.executables.includes("lean") && !entry.executables.includes("lake"));
   const docs = readFileSync(join(import.meta.dirname, "..", "docs", "compatibility.md"), "utf8");
@@ -108,6 +110,25 @@ test("reframe, new in pstack 0.15.48, stays experimental with no gates and names
   assert.ok(docsSection("experimental")?.includes(docsRow("reframe") ?? "\0"));
   assert.match(entryFor("poteto-help").note ?? "", /Since pstack 0\.15\.48 its routing table also sends .* to reframe, which is experimental\./);
   assert.equal(docsRow("poteto-help"), `| \`poteto-help\` | \`/skill:pistack-poteto-help\` | - | - | ${entryFor("poteto-help").note} |`);
+});
+
+test("no-prose, new in pstack 0.15.51, stays experimental, lists delegation for its ablation, and gates no executable", () => {
+  const entry = entryFor("no-prose");
+  assert.equal(entry.tier, "experimental");
+  assert.deepEqual(entry.capabilities, ["delegation"]);
+  assert.deepEqual(entry.executables, []);
+  assert.match(entry.note ?? "", /^New in pstack 0\.15\.51\. Manual invocation only/);
+  assert.match(entry.note ?? "", /host mapping points at Pi's instruction files and skill locations/);
+  assert.match(entry.note ?? "", /run it on a branch you will review/);
+  assert.match(entry.note ?? "", /follows poteto-mode's Eval playbook/);
+  assert.match(entry.note ?? "", /That step needs subagents and `git`\. Steps 1 and 2 need neither, so `git` is not gated\./);
+  assert.match(entry.note ?? "", /It has not run in Pi\.$/);
+  assert.equal(docsRow("no-prose"), `| \`no-prose\` | \`/skill:pistack-no-prose\` | \`delegation\` | - | ${entry.note} |`);
+  assert.ok(docsSection("experimental")?.includes(docsRow("no-prose") ?? "\0"));
+  assert.match(entryFor("poteto-help").note ?? "", /Since pstack 0\.15\.51 it also sends a user who wants to audit and prune agent-facing prose to no-prose, which is experimental/);
+  assert.equal(docsRow("poteto-help"), `| \`poteto-help\` | \`/skill:pistack-poteto-help\` | - | - | ${entryFor("poteto-help").note} |`);
+  assert.match(entryFor("poteto-mode").note ?? "", /Since pstack 0\.15\.51 its Eval playbook freezes the variants.*That playbook has not run in Pi\.$/);
+  assert.equal(docsRow("poteto-mode"), `| \`poteto-mode\` | \`/skill:pistack-poteto-mode\` | \`delegation\`, \`structured-question\` | \`git\`, \`gh\` | ${entryFor("poteto-mode").note} |`);
 });
 
 function docsRow(name: string): string | undefined {

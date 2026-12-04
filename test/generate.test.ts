@@ -335,6 +335,24 @@ test("reframe, new in pstack 0.15.48, publishes experimental with manual invocat
   assert.equal(extractUpstreamBody(output), body);
 });
 
+test("no-prose, new in pstack 0.15.51, publishes experimental with manual invocation and the delegation note", () => {
+  const body = "Audit unstructured agent-facing text in scope.\n\nFollow the Eval playbook of the **poteto-mode** skill for blinding.\n";
+  const output = wrapper({
+    generatedName: "pistack-no-prose",
+    upstreamName: "no-prose",
+    frontmatter: { name: "no-prose", description: "Audit agent-facing prose. Use for /no-prose.", "disable-model-invocation": "true" },
+    entry: entryFor("no-prose"),
+    namespace: "pistack",
+    adapterVersion: "test",
+    body,
+  });
+  assert.match(output, /^  pistack-support-tier: experimental$/m);
+  assert.match(output, /^disable-model-invocation: true$/m);
+  assert.match(output, /Requires host capabilities `delegation`/);
+  assert.doesNotMatch(output, /Requires these executables on PATH/);
+  assert.equal(extractUpstreamBody(output), body);
+});
+
 test("the host mapping covers Cursor vocabulary new in pstack 0.15.25", () => {
   const root = makeTempDir("host-mapping-01525");
   const pluginDir = writePluginFixture(root, { skills: [{ name: "unslop", body: "b\n" }] });
