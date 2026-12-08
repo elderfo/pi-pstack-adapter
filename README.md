@@ -218,8 +218,9 @@ PISTACK_MODELS='general=provider/cheap-model:low,feature=provider/model-a:high|p
 PISTACK_MODELS='arena-runners=provider/model-a:high other-provider/model-d:high' pi
 ```
 
-Role names use lowercase letters, digits, and hyphens. A model value is printable ASCII with no
-spaces or markup characters, at most 128 characters. If an entry breaks these rules, the adapter
+Role names use lowercase letters, digits, and hyphens. `inherit` is reserved and cannot name a
+role, because agents use `pstack:inherit` to start an `inherit` panel seat. A model value is
+printable ASCII with no spaces or markup characters, at most 128 characters. If an entry breaks these rules, the adapter
 stops at startup with an error that names the file. Fix the entry and restart Pi.
 
 ## Restrict which models delegation uses
