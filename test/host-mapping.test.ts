@@ -169,7 +169,7 @@ test("the host mapping's shared rows and model policy say how pi-subagentura tak
   assert.match(document, /on pi-subagentura,\n  `model: "<provider\/model>", thinkingLevel: "<level>"`/);
   assert.match(document, /no\n  `thinkingLevel` on pi-subagentura/);
   assert.match(document, /passes your own model and thinking level on pi-subagentura\./);
-  assert.match(document, /On pi-subagentura it checks `subagent_isolated`,\n  `subagent_with_context`, and `subagent_interactive` on their `model`, your own\n  when the first two omit it\. It blocks a `subagent_interactive` call without a model,\n  which starts on Pi's default model, a model that is not an exact `provider\/model` id/);
+  assert.match(document, /On pi-subagentura it checks `subagent_isolated`,\n  `subagent_with_context`, and `subagent_interactive` on their `model`, your own\n  when they omit it\. A `subagent_interactive` child is a separate Pi process that would\n  start on Pi's default model, so the adapter passes your model to it when you omit one, and\n  under a filter blocks the call when Pi does not report your model\. It blocks a model that is not\n  an exact `provider\/model` id/);
   assert.match(document, /A\n  `subagent_interactive` child is a separate Pi process, so a session filter does not\n  reach it either\./);
   assert.match(document, /so a concrete model is the exact\n  `provider\/model` id with the level in `thinkingLevel`, never a `:<level>` suffix/);
   assert.match(row("| `readonly: true`"), /`subagent_isolated` cannot restrict a child's tools either, so the same brief rule and check apply there\. \|$/);

@@ -220,6 +220,9 @@ test("pi-subagentura calls are routed and gated through the real tool_call handl
   assert.equal(omitted.block, true, "an omitted model is the excluded parent model");
   assert.match(omitted.reason ?? "", /`subagent_with_context` names no model/);
   assert.equal(await session.delegate("subagent_interactive", { task: "x", model: "cliproxyapi/kimi-k3" }), undefined);
+  const interactive = (await session.delegate("subagent_interactive", { task: "x" })) as { block?: boolean; reason?: string };
+  assert.equal(interactive.block, true, "the pinned parent model is the excluded one");
+  assert.match(interactive.reason ?? "", /asks for `cliproxyapi\/claude-opus-5-5`, which the filter excludes/);
   const workflow = (await session.delegate("workflow", { script: "x" })) as { block?: boolean; reason?: string };
   assert.equal(workflow.block, true);
   assert.match(workflow.reason ?? "", /pi-subagentura's `workflow` script picks its children's models/);

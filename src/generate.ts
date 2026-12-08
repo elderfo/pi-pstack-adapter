@@ -485,9 +485,10 @@ const MODEL_POLICY_SECTION = `Model roles, pools, and the model filter work the 
   \`subagent\` workflow script, and a \`subagent\` action that starts, restarts, steers, or schedules
   a child or configures a watchdog. On pi-subagentura it checks \`${SUBAGENTURA_TOOL}\`,
   \`${SUBAGENTURA_CONTEXT_TOOL}\`, and \`${SUBAGENTURA_INTERACTIVE_TOOL}\` on their \`model\`, your own
-  when the first two omit it. It blocks a \`${SUBAGENTURA_INTERACTIVE_TOOL}\` call without a model,
-  which starts on Pi's default model, a model that is not an exact \`provider/model\` id with one
-  \`/\` and no \`:<level>\` suffix, and the \`${SUBAGENTURA_WORKFLOW_TOOL}\` tool, whose script picks
+  when they omit it. A \`${SUBAGENTURA_INTERACTIVE_TOOL}\` child is a separate Pi process that would
+  start on Pi's default model, so the adapter passes your model to it when you omit one, and
+  under a filter blocks the call when Pi does not report your model. It blocks a model that is not
+  an exact \`provider/model\` id with one \`/\` and no \`:<level>\` suffix, and the \`${SUBAGENTURA_WORKFLOW_TOOL}\` tool, whose script picks
   models the adapter cannot see. A T3 target with a named environment is blocked too. The
   adapter replaces a \`pstack:<role>\` reference first, and checks the model it picked.
   Report a blocked call instead of retrying it. Keep the active filter unchanged unless the user

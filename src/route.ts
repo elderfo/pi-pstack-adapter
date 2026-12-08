@@ -9,7 +9,7 @@ import {
   joinModelSpec,
   splitModelSpec,
 } from "./config.ts";
-import { SUBAGENTURA_SPAWN_TOOLS, SUBAGENT_TOOL, T3_DELEGATE_TOOL, subagenturaCanAddress } from "./delegation.ts";
+import { SUBAGENTURA_INTERACTIVE_TOOL, SUBAGENTURA_SPAWN_TOOLS, SUBAGENT_TOOL, T3_DELEGATE_TOOL, subagenturaCanAddress } from "./delegation.ts";
 import { safeEcho } from "./echo.ts";
 import type { ModelFilter } from "./filter.ts";
 import { resolveRole } from "./pools.ts";
@@ -287,6 +287,7 @@ async function routeSubagent(args: Record<string, unknown>, context: RouteContex
 }
 
 async function routeSubagentura(toolName: string, args: Record<string, unknown>, context: RouteContext): Promise<RouteDecision> {
+  if (args.model === undefined && toolName === SUBAGENTURA_INTERACTIVE_TOOL) return pinParentModel(args, context);
   const request = parseModelRequest(args.model);
   if (request.kind === "concrete") return UNCHANGED;
   const where = `\`${toolName}\` \`model\``;
@@ -321,6 +322,11 @@ async function routeSubagentura(toolName: string, args: Record<string, unknown>,
   if (spec.thinking === undefined) delete next.thinkingLevel;
   else next.thinkingLevel = spec.thinking;
   return { kind: "rewrite", input: next };
+}
+
+function pinParentModel(args: Record<string, unknown>, context: RouteContext): RouteDecision {
+  if (context.parentModel === undefined || !subagenturaCanAddress(context.parentModel)) return UNCHANGED;
+  return { kind: "rewrite", input: { ...structuredClone(args), model: context.parentModel } };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

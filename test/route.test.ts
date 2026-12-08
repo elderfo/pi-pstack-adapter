@@ -305,3 +305,10 @@ test("subagent_isolated: a role whose model id has a second slash is blocked, si
     /resolves to `openrouter\/anthropic\/claude-x`/,
   );
 });
+
+test("subagent_interactive without a model gets the parent's model, since its Pi process would start on Pi's default", async () => {
+  assert.deepEqual(await rewritten(routeDelegation("subagent_interactive", { task: "x" }, context())), { task: "x", model: "cliproxyapi/claude-opus-5-5" });
+  assert.equal((await routeDelegation("subagent_interactive", { task: "x" }, context({ parentModel: undefined }))).kind, "unchanged", "the gate blocks it under a filter");
+  assert.equal((await routeDelegation("subagent_isolated", { task: "x" }, context())).kind, "unchanged", "in-process children already run on the parent's model");
+  assert.equal((await routeDelegation("subagent_with_context", { task: "x" }, context())).kind, "unchanged");
+});

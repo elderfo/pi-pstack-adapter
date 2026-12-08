@@ -260,8 +260,8 @@ cannot check, such as:
 - a model Pi does not know
 - a T3 provider other than Pi, or a T3 target that names an environment
 - a `subagent` child without a model, or a `subagent` workflow script
-- pi-subagentura's `workflow` tool, whose script picks its own models, a `subagent_interactive`
-  call without a model, and a pi-subagentura model that is not an exact `provider/model` id
+- pi-subagentura's `workflow` tool, whose script picks its own models, and a pi-subagentura
+  model that is not an exact `provider/model` id
 - a `subagent` action that restarts, refines, steers, or schedules a child, opens a project
   session, or configures a watchdog
 
