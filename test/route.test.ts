@@ -292,3 +292,16 @@ test("pi-subagentura's other spawn tools route the same way, and concrete models
   assert.equal((await routeDelegation(ISOLATED, { task: "x" }, context())).kind, "unchanged");
   assert.equal((await routeDelegation("get_subagent_status", { jobId: "j", model: "pstack:feature" }, context())).kind, "unchanged");
 });
+
+test("subagent_isolated: a role whose model id has a second slash is blocked, since pi-subagentura would start the parent's model", async () => {
+  const nested = mergeConfig([layer({ models: { feature: "openrouter/anthropic/claude-x:high" } })]);
+  assert.match(
+    await blocked(routeDelegation(ISOLATED, isolated("pstack:feature"), context({ config: nested }))),
+    /resolves to `openrouter\/anthropic\/claude-x`, and pi-subagentura splits a model id at its first `\/` only/,
+  );
+  assert.equal((await rewritten(routeDelegation("subagent", { agent: "a", task: "x", model: "pstack:feature" }, context({ config: nested })))).model, "openrouter/anthropic/claude-x:high", "pi-subagents is unchanged");
+  assert.match(
+    await blocked(routeDelegation(ISOLATED, isolated("pstack:judgment"), context({ config: mergeConfig([]), parentModel: "openrouter/anthropic/claude-x" }))),
+    /resolves to `openrouter\/anthropic\/claude-x`/,
+  );
+});

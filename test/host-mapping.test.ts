@@ -169,7 +169,9 @@ test("the host mapping's shared rows and model policy say how pi-subagentura tak
   assert.match(document, /on pi-subagentura,\n  `model: "<provider\/model>", thinkingLevel: "<level>"`/);
   assert.match(document, /no\n  `thinkingLevel` on pi-subagentura/);
   assert.match(document, /passes your own model and thinking level on pi-subagentura\./);
-  assert.match(document, /On pi-subagentura it checks `subagent_isolated`,\n  `subagent_with_context`, and `subagent_interactive` on their `model`, your own\n  when it is omitted, and blocks its `workflow` tool/);
+  assert.match(document, /On pi-subagentura it checks `subagent_isolated`,\n  `subagent_with_context`, and `subagent_interactive` on their `model`, your own\n  when the first two omit it\. It blocks a `subagent_interactive` call without a model,\n  which starts on Pi's default model, a model that is not an exact `provider\/model` id/);
+  assert.match(document, /A\n  `subagent_interactive` child is a separate Pi process, so a session filter does not\n  reach it either\./);
+  assert.match(document, /so a concrete model is the exact\n  `provider\/model` id with the level in `thinkingLevel`, never a `:<level>` suffix/);
   assert.match(row("| `readonly: true`"), /`subagent_isolated` cannot restrict a child's tools either, so the same brief rule and check apply there\. \|$/);
   assert.match(row("| `run_in_background: true`"), /`async: true` on `subagent` or `subagent_isolated`/);
   assert.match(row("| `subagent_type: generalPurpose`"), /On `delegate_task` or `subagent_isolated`, leave out the line that names an agent prompt file/);

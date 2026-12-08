@@ -635,8 +635,14 @@ on pi-subagents: a role, a pool's ranked entry or override, and an unset panel's
 default" drops `thinkingLevel`, so pi-subagentura applies its own default. An inheriting role
 passes the parent's model and thinking level explicitly, because pi-subagentura's own default
 thinking is not the parent's. `subagent_with_context` and `subagent_interactive` take the same
-rewrite. Under a model filter, those two and `subagent_isolated` are checked on their `model`, or
-on the parent's when it is omitted, and `workflow` is blocked, because its script picks models the
+rewrite. Under a model filter, those two and `subagent_isolated` are checked on their `model`, or,
+for `subagent_isolated` and `subagent_with_context`, on the parent's when it is omitted.
+`subagent_interactive` starts a separate Pi process on Pi's default model, so a call without a
+model is blocked, and a session filter does not reach that child. pi-subagentura looks a model up
+by its exact text, splits it at its first `/` only, and falls back to the parent's model when it
+finds none, so under a filter the adapter blocks a model that is not an exact `provider/model` id
+with one `/`, such as `provider/model:high` or a bare id, and it blocks a role whose model id has
+more than one `/` on every call. `workflow` is blocked, because its script picks models the
 adapter cannot see. A `workflow` tool that provably comes from another extension file than
 `subagent_isolated` is left alone.
 

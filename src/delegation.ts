@@ -23,6 +23,11 @@ export const SUBAGENTURA_STATUS_TOOL = "get_subagent_status";
 export const SUBAGENTURA_RESULT_TOOL = "get_subagent_result";
 export const SUBAGENTURA_SPAWN_TOOLS: readonly string[] = [SUBAGENTURA_TOOL, SUBAGENTURA_CONTEXT_TOOL, SUBAGENTURA_INTERACTIVE_TOOL];
 
+export function subagenturaCanAddress(model: string): boolean {
+  const slash = model.indexOf("/");
+  return slash > 0 && slash === model.lastIndexOf("/") && slash < model.length - 1;
+}
+
 export interface DelegationBackend {
   readonly id: DelegationProvider;
   readonly label: string;
@@ -140,11 +145,11 @@ function sameExtensionFile(tool: ToolPresence, owner: ToolPresence, host: Delega
 }
 
 export function gatesSubagenturaWorkflow(tools: readonly ToolPresence[], host: DelegationHost = {}): boolean {
-  const isolated = tools.find((tool) => tool.name === SUBAGENTURA_TOOL);
-  if (isolated === undefined) return false;
+  const isolated = tools.filter((tool) => tool.name === SUBAGENTURA_TOOL);
+  if (isolated.length === 0) return false;
   const workflows = tools.filter((tool) => tool.name === SUBAGENTURA_WORKFLOW_TOOL);
   const provablyElsewhere = (workflow: ToolPresence) =>
-    Boolean(workflow.sourceInfo?.path && isolated.sourceInfo?.path) && !sameExtensionFile(workflow, isolated, host);
+    isolated.every((owner) => Boolean(workflow.sourceInfo?.path && owner.sourceInfo?.path) && !sameExtensionFile(workflow, owner, host));
   return workflows.length === 0 || !workflows.every(provablyElsewhere);
 }
 

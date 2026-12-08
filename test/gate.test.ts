@@ -92,17 +92,30 @@ test("pi-subagentura's spawn tools are checked on their model, and on the parent
     const parentAllowed = noClaude("cliproxyapi/gpt-6.1-sol");
     const parentExcluded = noClaude("cliproxyapi/claude-opus-5-5");
     assert.equal(kind(tool, { task: "x", model: "cliproxyapi/kimi-k3", thinkingLevel: "high" }, parentExcluded), "allow", tool);
-    assert.equal(kind(tool, { task: "x", model: "kimi-k3" }, parentExcluded), "allow", tool);
     const excluded = gateDelegation(tool, { task: "x", model: "cliproxyapi/claude-opus-5-5" }, parentAllowed);
     assert.match(excluded.kind === "block" ? excluded.reason : "", new RegExp(`\`${tool}\` asks for \`cliproxyapi/claude-opus-5-5\`, which the filter excludes`), tool);
     assert.equal(kind(tool, { task: "x", model: "nobody/knows" }, parentAllowed), "block", tool);
     assert.equal(kind(tool, { task: "x", model: "" }, parentAllowed), "block", tool);
-    assert.equal(kind(tool, { task: "x" }, parentAllowed), "allow", tool);
-    const omitted = gateDelegation(tool, { task: "x" }, parentExcluded);
+    assert.equal(kind(tool, { task: "x" }, { filter: undefined, resolveModel }), "allow", `${tool} without a filter`);
+    for (const inexact of ["cliproxyapi/kimi-k3:high", " cliproxyapi/kimi-k3", "kimi-k3"]) {
+      const decision = gateDelegation(tool, { task: "x", model: inexact }, parentExcluded);
+      assert.match(decision.kind === "block" ? decision.reason : "", /pi-subagentura looks a model up by that exact text, falling back to the parent's model/, `${tool} ${inexact}`);
+    }
+  }
+  for (const tool of ["subagent_isolated", "subagent_with_context"]) {
+    assert.equal(kind(tool, { task: "x" }, noClaude("cliproxyapi/gpt-6.1-sol")), "allow", tool);
+    const omitted = gateDelegation(tool, { task: "x" }, noClaude("cliproxyapi/claude-opus-5-5"));
     assert.match(omitted.kind === "block" ? omitted.reason : "", /names no model, so it runs on the parent session's model `cliproxyapi\/claude-opus-5-5`, which the filter excludes/, tool);
     assert.equal(kind(tool, { task: "x" }, noClaude(undefined)), "block", tool);
-    assert.equal(kind(tool, { task: "x" }, { filter: undefined, resolveModel }), "allow", `${tool} without a filter`);
   }
+  const interactive = gateDelegation("subagent_interactive", { task: "x" }, noClaude("cliproxyapi/gpt-6.1-sol"));
+  assert.match(interactive.kind === "block" ? interactive.reason : "", /`subagent_interactive` names no model, so its child Pi process starts on Pi's default model/, "an allowed parent does not vouch for Pi's default model");
+});
+
+test("a model id with a second slash is blocked on pi-subagentura, which splits at the first one", () => {
+  const nested = (model: string) => (model === "openrouter/anthropic/claude-x" ? model : resolveModel(model));
+  const decision = gateDelegation("subagent_isolated", { task: "x", model: "openrouter/anthropic/claude-x" }, { filter: { exclude: ["gpt-*"] }, parentModel: "cliproxyapi/gpt-6.1-sol", resolveModel: nested });
+  assert.match(decision.kind === "block" ? decision.reason : "", /Pass the exact `provider\/model` id with one `\/`/);
 });
 
 test("pi-subagentura's workflow is blocked under a filter, unless it comes from another extension", () => {
@@ -125,6 +138,7 @@ test("a workflow tool is pi-subagentura's unless it provably comes from another 
   assert.equal(gatesSubagenturaWorkflow([isolatedTool, unknownFile]), true);
   assert.equal(gatesSubagenturaWorkflow([{ name: "subagent_isolated" }, otherFile]), true);
   assert.equal(gatesSubagenturaWorkflow([isolatedTool, otherFile]), false);
+  assert.equal(gatesSubagenturaWorkflow([{ name: "subagent_isolated", sourceInfo: { path: "/ext/other/index.ts" } }, isolatedTool, sameFile]), true, "every subagent_isolated registration counts");
   assert.equal(gatesSubagenturaWorkflow([otherFile]), false, "without pi-subagentura, a workflow tool is someone else's");
   assert.equal(
     gatesSubagenturaWorkflow([{ name: "subagent_isolated", sourceInfo: { path: "C:\\Ext\\Sub.ts" } }, { name: "workflow", sourceInfo: { path: "c:/ext/sub.ts" } }], { platform: "win32" }),

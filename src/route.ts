@@ -9,7 +9,7 @@ import {
   joinModelSpec,
   splitModelSpec,
 } from "./config.ts";
-import { SUBAGENTURA_SPAWN_TOOLS, SUBAGENT_TOOL, T3_DELEGATE_TOOL } from "./delegation.ts";
+import { SUBAGENTURA_SPAWN_TOOLS, SUBAGENT_TOOL, T3_DELEGATE_TOOL, subagenturaCanAddress } from "./delegation.ts";
 import { safeEcho } from "./echo.ts";
 import type { ModelFilter } from "./filter.ts";
 import { resolveRole } from "./pools.ts";
@@ -310,6 +310,12 @@ async function routeSubagentura(toolName: string, args: Record<string, unknown>,
           ...(context.parentModel !== undefined ? { model: context.parentModel } : {}),
           ...(context.parentThinking !== undefined ? { thinking: lowest(requested, context.parentThinking) } : {}),
         };
+  if (spec.model !== undefined && !subagenturaCanAddress(spec.model)) {
+    return {
+      kind: "block",
+      reason: blockReason(where, quoted(request), `it resolves to \`${spec.model}\`, and pi-subagentura splits a model id at its first \`/\` only, so it would start the child on the parent's model instead. Use a role whose model id has one \`/\`, or another backend.`),
+    };
+  }
   if (spec.model === undefined) delete next.model;
   else next.model = spec.model;
   if (spec.thinking === undefined) delete next.thinkingLevel;

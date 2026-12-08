@@ -157,7 +157,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("tool_call", async (event, ctx) => {
     if (!DELEGATION_TOOL_NAMES.has(event.toolName)) return;
-    const subagenturaWorkflow = gatesSubagenturaWorkflow(pi.getAllTools() as unknown as ToolPresence[]);
+    const subagenturaWorkflow = event.toolName === SUBAGENTURA_WORKFLOW_TOOL && gatesSubagenturaWorkflow(pi.getAllTools() as unknown as ToolPresence[]);
     if (event.toolName === SUBAGENTURA_WORKFLOW_TOOL && !subagenturaWorkflow) return;
     const unreadable = configBlock();
     if (unreadable) return unreadable;

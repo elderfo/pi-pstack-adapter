@@ -485,14 +485,18 @@ const MODEL_POLICY_SECTION = `Model roles, pools, and the model filter work the 
   \`subagent\` workflow script, and a \`subagent\` action that starts, restarts, steers, or schedules
   a child or configures a watchdog. On pi-subagentura it checks \`${SUBAGENTURA_TOOL}\`,
   \`${SUBAGENTURA_CONTEXT_TOOL}\`, and \`${SUBAGENTURA_INTERACTIVE_TOOL}\` on their \`model\`, your own
-  when it is omitted, and blocks its \`${SUBAGENTURA_WORKFLOW_TOOL}\` tool, whose script picks models
-  the adapter cannot see. A T3 target with a named environment is blocked too. The
+  when the first two omit it. It blocks a \`${SUBAGENTURA_INTERACTIVE_TOOL}\` call without a model,
+  which starts on Pi's default model, a model that is not an exact \`provider/model\` id with one
+  \`/\` and no \`:<level>\` suffix, and the \`${SUBAGENTURA_WORKFLOW_TOOL}\` tool, whose script picks
+  models the adapter cannot see. A T3 target with a named environment is blocked too. The
   adapter replaces a \`pstack:<role>\` reference first, and checks the model it picked.
   Report a blocked call instead of retrying it. Keep the active filter unchanged unless the user
   requests a change. Wait for \`set_filter\` to finish before issuing delegation calls.
 - Children do not inherit a session filter. Put the brief line that the \`check\` report gives into
   every brief, verbatim, so each child keeps to the same models when it starts agents of its own.
-  A saved filter applies in a child where the adapter loads the same config files.`;
+  A saved filter applies in a child where the adapter loads the same config files. A
+  \`${SUBAGENTURA_INTERACTIVE_TOOL}\` child is a separate Pi process, so a session filter does not
+  reach it either.`;
 
 function delegationSection(namespace: string, preferred: DelegationProvider): string {
   const sections = delegationOrder(preferred).map((backend) => BACKEND_SECTIONS[backend.id](namespace));
@@ -574,7 +578,10 @@ function subagenturaSection(namespace: string): string {
   path of \`agents/${namespace}-poteto-agent.md\` beside this file. The \`agent prompts\` row of
   the status report gives that directory. Leave \`persona\` unset.
 - Model: pass \`model: "pstack:<role>"\`. The adapter writes the picked \`provider/model\` into
-  \`model\` and its thinking into \`thinkingLevel\`. A \`thinkingLevel\` you pass only lowers the
+  \`model\` and its thinking into \`thinkingLevel\`. pi-subagentura looks a model up by its exact
+  text and falls back to the parent's model when it finds none, so a concrete model is the exact
+  \`provider/model\` id with the level in \`thinkingLevel\`, never a \`:<level>\` suffix. The adapter
+  blocks a role whose model id has more than one \`/\`, which pi-subagentura cannot address. A \`thinkingLevel\` you pass only lowers the
   role's level. When the role's thinking reads "backend default", the adapter removes
   \`thinkingLevel\`, so pi-subagentura applies its own default.
   An unconfigured role uses the \`general\` role. When \`general\` is unconfigured too, the adapter
