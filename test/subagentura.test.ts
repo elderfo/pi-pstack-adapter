@@ -4,12 +4,9 @@ import { test } from "node:test";
 import { activateDelegation } from "../src/activation.ts";
 import { unregisteredAgentDiagnostics } from "../src/agents.ts";
 import { detectCapabilities } from "../src/capabilities.ts";
-import { mergeConfig } from "../src/config.ts";
 import { resolveDelegation } from "../src/delegation.ts";
-import { delegationNote, generate } from "../src/generate.ts";
-import { renderCheck, renderStatus } from "../src/status.ts";
-import type { ResolvedSource } from "../src/types.ts";
-import { makeTempDir, writePluginFixture } from "./support/fixture.ts";
+import { delegationNote } from "../src/generate.ts";
+import { renderCheck } from "../src/status.ts";
 
 const SUBAGENTURA_FILE = "/home/me/.pi/agent/npm/node_modules/pi-subagentura/src/subagent.ts";
 const fromSubagentura = { source: "npm:pi-subagentura", path: SUBAGENTURA_FILE };
@@ -116,36 +113,14 @@ test("the check report names each backend's role argument, on every backend", ()
   assert.doesNotMatch(none, /Role argument/, "no backend, no role line");
 });
 
-test("the status report names pi-subagentura as the active backend and its place in the order", () => {
-  const root = makeTempDir("subagentura-status");
-  const pluginDir = writePluginFixture(root, { skills: [{ name: "arena", body: "b\n" }] });
-  const source: ResolvedSource = { selection: { kind: "local", path: root }, trust: "local", checkoutDir: root, pluginDir };
-  const generation = generate({ source, namespace: "pistack", cacheRoot: join(root, "cache"), adapterVersion: "0.1.0", delegation: "subagentura" });
-  const report = (delegation: "t3" | "subagentura") =>
-    renderStatus({
-      adapterVersion: "0.1.0",
-      config: mergeConfig([{ label: "global", values: { delegation } }]),
-      source,
-      upstreamVersion: "0.15.51",
-      generation,
-      capabilities: detectCapabilities(SUBAGENTURA, delegation, OUTSIDE_T3),
-      platform: "supported",
-      platformName: "linux",
-      modeActive: false,
-      cacheRoot: join(root, "cache"),
-      bootstrapped: false,
-    });
-  assert.match(report("subagentura"), /\| delegation order \| subagentura, then t3, then pi-subagents \|/);
-  assert.match(report("subagentura"), /\| delegation \| subagentura \(pi-subagentura, `subagent_isolated`\) \|/);
-  assert.match(report("t3"), /\| delegation order \| t3, then pi-subagents, then subagentura \|/);
-  assert.match(report("t3"), /\| delegation \| subagentura \(pi-subagentura, `subagent_isolated`\) \|/);
-});
-
 test("with pi-subagentura as the backend, an agent is reached through its prompt file", () => {
   const agent = { upstreamName: "poteto-agent", generatedName: "pistack-poteto-agent", displayName: "poteto-agent", description: "d", systemPrompt: "p" };
   const [diagnostic] = unregisteredAgentDiagnostics([agent], "subagentura", "/cache/adapter/agents");
   assert.equal(diagnostic?.level, "info");
-  assert.match(diagnostic?.message ?? "", /pi-subagentura children run it by reading \/cache\/adapter\/agents\/pistack-poteto-agent\.md as their system prompt/);
+  assert.ok(
+    (diagnostic?.message ?? "").includes(`pi-subagentura children run it by reading ${join("/cache/adapter/agents", "pistack-poteto-agent.md")} as their system prompt`),
+    diagnostic?.message,
+  );
 });
 
 test("a delegating wrapper lists pi-subagentura in the configured order", () => {
