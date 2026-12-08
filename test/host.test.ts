@@ -439,7 +439,7 @@ test("the status report names both versions, the resolved commit, the tiers, and
   assert.equal(existsSync(join(row("generated skills") ?? "", "pistack-how", "SKILL.md")), true);
   assert.match(report, /outside the tested trust boundary/);
   assert.match(report, /\| delegation \| missing \|/);
-  assert.match(report, /\| delegation order \| t3, then pi-subagents \|/);
+  assert.match(report, /\| delegation order \| t3, then pi-subagents, then subagentura \|/);
   assert.match(report, /\| delegation \| none available \|/);
   assert.equal(row("agent prompts"), generation.agentPromptsDir);
   assert.match(report, /\| structured-question \| available \|/);

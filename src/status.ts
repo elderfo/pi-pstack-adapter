@@ -376,11 +376,12 @@ export function renderCheck(
 }
 
 function delegationInstruction(backend: DelegationProvider, tools: readonly string[] | undefined): string {
-  const { tool, companions } = DELEGATION_BACKENDS[backend];
+  const { tool, companions, roleArgument } = DELEGATION_BACKENDS[backend];
   const vetted = tools ?? [tool];
   const lines = [
     `Delegate only with \`${tool}\` (${backend}). The adapter resolved this backend for the session, so do not use any other delegation tool.`,
   ];
+  const roleLine = `Role argument: every call that starts a child passes the child's role as ${roleArgument}. Use \`pstack:general\` when no other role fits. Without it, the child does not run on its role's model and thinking.`;
   if (companions.length > 0) {
     const usable = companions.filter((name) => vetted.includes(name));
     const unusable = companions.filter((name) => !vetted.includes(name));
@@ -391,7 +392,7 @@ function delegationInstruction(backend: DelegationProvider, tools: readonly stri
       );
     }
   }
-  return lines.join(" ");
+  return `${lines.join(" ")}\n\n${roleLine}`;
 }
 
 export function platformSupport(platform: string): PlatformSupport {

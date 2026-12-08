@@ -580,7 +580,7 @@ Lowering a tier needs one reproduction of the failure and a note saying what bro
 | `comment-sicko` | `pistack-comment-sicko` | Upstream names it `comment-sicko` since pstack 0.15.23, so the registered description starts with that name. Needs `git` to scope a diff. |
 | `poteto-agent` | `pistack-poteto-agent` | Upstream `is_background: true` has no runtime equivalent; the caller chooses `async: true` on `subagent`, or `mode: "async"` on `delegate_task`. Upstream tells it to search `~/.cursor/plugins/` when its parent gives no path. The adapter puts the generated `pistack-poteto-mode/SKILL.md` path in every agent prompt and forbids that search, which would load content outside the certified revision. Since pstack 0.15.43 its frontmatter names the Cursor slug `claude-opus-5-5-xhigh-fast` in a `model:` line. The adapter registers the agent with only a description and a system prompt, so the slug never reaches a backend, and the caller passes `pstack:<role>`. |
 
-T3 Code's `delegate_task` has no named agents. Generation writes each agent's prompt to
+T3 Code's `delegate_task` and pi-subagentura's `subagent_isolated` have no named agents. Generation writes each agent's prompt to
 `adapter/agents/<pi-name>.md`, with skill paths relative to that file. The parent begins the
 child's task by telling it to read that file as its system prompt.
 
@@ -589,8 +589,11 @@ extension handles that event, the status report says the agents did not register
 
 ## Delegation providers
 
-The `delegation` capability is satisfied by T3 Code's `mcp__t3-code__delegate_task` or by
-`pi-subagents`' `subagent`, in the order the `delegation` setting gives, T3 first by default.
+The `delegation` capability is satisfied by T3 Code's `mcp__t3-code__delegate_task`, by
+`pi-subagents`' `subagent`, or by pi-subagentura's `subagent_isolated`, in the order the
+`delegation` setting gives: T3, then pi-subagents, then pi-subagentura by default, and the
+setting's backend first when it names one (`"t3"`, `"pi-subagents"`, or `"subagentura"`, also
+through `PISTACK_DELEGATION`).
 A hidden registration does not count. A T3 tool counts only when the extension at
 `T3_PI_MCP_EXTENSION_PATH`, the bridge T3 Code launches, registered it, and only when it accepts
 `task`, `target`, and `mode`. Status and activation share that resolution, so the report always
@@ -617,6 +620,41 @@ references, so no tier claim rests on them.
 Unit tests cover detection, activation order, and the generated instructions for both providers.
 No tier changed when T3 support arrived, because no delegating workflow has yet run end to end
 through `delegate_task`. That run is the evidence the tier rules above require.
+
+### pi-subagentura
+
+pi-subagentura's `subagent_isolated` counts only when it accepts `task`, `model`,
+`thinkingLevel`, and `async`. It has no named agents and no per-child tool list, so, as on T3, a
+child reads the agent prompt file, and a read-only rule goes in its brief. The adapter activates
+`get_subagent_status` and `get_subagent_result` with it, and the check report allows them, only
+when the extension file that registered `subagent_isolated` registered them too.
+
+A `pstack:<role>` reference in `model` becomes `model` plus `thinkingLevel`, with the same pick as
+on pi-subagents: a role, a pool's ranked entry or override, and an unset panel's default seats. A
+`thinkingLevel` the caller passes only lowers the role's level. A role whose thinking is "backend
+default" drops `thinkingLevel`, so pi-subagentura applies its own default. An inheriting role
+passes the parent's model and thinking level explicitly, because pi-subagentura's own default
+thinking is not the parent's. `subagent_with_context` and `subagent_interactive` take the same
+rewrite. Under a model filter, those two and `subagent_isolated` are checked on their `model`, or
+on the parent's when it is omitted, and `workflow` is blocked, because its script picks models the
+adapter cannot see. A `workflow` tool that provably comes from another extension file than
+`subagent_isolated` is left alone.
+
+Evidence, on Linux with Pi 1.8.0, pi-subagentura 4.5.1, and pstack 0.15.51, in an isolated
+config with only the CLIProxyAPI provider, pi-subagentura, and this adapter installed, and with
+`PISTACK_DELEGATION=subagentura`. The parent ran on `claude-sonnet-5-5` at `medium`, with
+`general=cliproxyapi/claude-haiku-5-5:low`, and ran `/skill:pistack-how` on a one-file repository.
+It called the `check` action, then `subagent_isolated` with `model: "pstack:general"`. The adapter
+rewrote the call to `claude-haiku-5-5` at `low`, and pi-subagentura reported that model and level
+for the finished child. An earlier run, whose check report did not yet say that every call passes
+the role, started the child with no `model`, so it ran on the parent's model. The check report now
+names each backend's role argument on every backend for that reason. The intent also records a
+similar run on the contributor's own implementation, which routed `pstack:general` to
+`claude-haiku-4-5` at `low`.
+
+Unverified on pi-subagentura: panels, group fan-out, worktree children, nested delegation, the
+model filter in a live session, native Windows, and macOS. No tier changed, because only
+`how`, which starts one child, has run through it.
 
 ## Skills the adapter replaces
 

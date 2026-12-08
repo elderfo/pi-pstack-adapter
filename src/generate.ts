@@ -4,6 +4,12 @@ import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   DEFAULT_DELEGATION,
+  SUBAGENTURA_CONTEXT_TOOL,
+  SUBAGENTURA_INTERACTIVE_TOOL,
+  SUBAGENTURA_RESULT_TOOL,
+  SUBAGENTURA_STATUS_TOOL,
+  SUBAGENTURA_TOOL,
+  SUBAGENTURA_WORKFLOW_TOOL,
   SUBAGENT_LOADER,
   SUBAGENT_TOOL,
   T3_CAPABILITIES_TOOL,
@@ -402,6 +408,9 @@ export function delegationNote(preferred: DelegationProvider, generatedName: str
     if (backend.id === "t3") {
       return `${index + 1}. T3 Code's \`${T3_DELEGATE_TOOL}\`. It has no named agents, so follow the T3 rules in the host mapping's Delegation section.`;
     }
+    if (backend.id === "subagentura") {
+      return `${index + 1}. pi-subagentura's \`${SUBAGENTURA_TOOL}\`. It has no named agents, so follow the pi-subagentura rules in the host mapping's Delegation section.`;
+    }
     return `${index + 1}. pi-subagents' \`${SUBAGENT_TOOL}\`. If it is missing and \`${SUBAGENT_LOADER}\` is present, call \`${SUBAGENT_LOADER}({})\` first, then call \`${SUBAGENT_TOOL}({ action: "list" })\` to see the available agents.`;
   });
   return [
@@ -434,7 +443,7 @@ const NESTED_DELEGATION_RULE = `Nested delegation: every agent that delegates, a
   model and thinking because the user configured it so. Put this line in each brief, verbatim,
   just before any read-only or no-commit rule: "If you start agents, pass each one's model as \`pstack:<role>\` for its own pstack role, using \`pstack:general\` when no role fits, so the pstack adapter gives it the model and thinking that the \`pstack_adapter\` status report shows for that role. Never let one inherit your model or thinking, except a panel seat from an \`inherit\` entry in that report's \`panel roles\` table, and never raise a role above its configured level."`;
 
-const MODEL_POLICY_SECTION = `Model roles, pools, and the model filter work the same on both backends.
+const MODEL_POLICY_SECTION = `Model roles, pools, and the model filter work the same on every backend.
 
 - Name a role, not a model. For every pstack delegation, pass \`pstack:<role>\` as the model, such
   as \`pstack:feature\`, using \`pstack:general\` when no other role fits. Before the call runs, the
@@ -464,15 +473,20 @@ const MODEL_POLICY_SECTION = `Model roles, pools, and the model filter work the 
   allowed model unless you override the ranking as for a pool. A configured seat names its model
   and thinking, and the adapter does not rewrite a concrete model, so pass both yourself: on T3,
   \`target: { providerInstanceId: "pi", model: "<provider/model>", options: { thinking: "<level>" } }\`;
-  on pi-subagents, \`model: "<provider/model>:<level>"\`. For a seat at "backend default", pass
-  \`options: {}\` on T3, which clears the inherited thinking, or no suffix on pi-subagents. An
-  \`inherit\` seat omits \`target\` on T3 and passes your own model on pi-subagents.
+  on pi-subagents, \`model: "<provider/model>:<level>"\`; on pi-subagentura,
+  \`model: "<provider/model>", thinkingLevel: "<level>"\`. For a seat at "backend default", pass
+  \`options: {}\` on T3, which clears the inherited thinking, no suffix on pi-subagents, or no
+  \`thinkingLevel\` on pi-subagentura. An \`inherit\` seat omits \`target\` on T3, passes your own
+  model on pi-subagents, and passes your own model and thinking level on pi-subagentura.
 - When the \`model filter\` row of the status report names a filter, the adapter blocks any
   \`delegate_task\` or \`subagent\` call in this session whose model the filter excludes, or whose
   model it cannot tell. That covers a call with no model while your own model is excluded, a model
   Pi does not know, a T3 provider other than \`pi\`, a \`subagent\` child without \`model\`, a
   \`subagent\` workflow script, and a \`subagent\` action that starts, restarts, steers, or schedules
-  a child or configures a watchdog. A T3 target with a named environment is blocked too. The
+  a child or configures a watchdog. On pi-subagentura it checks \`${SUBAGENTURA_TOOL}\`,
+  \`${SUBAGENTURA_CONTEXT_TOOL}\`, and \`${SUBAGENTURA_INTERACTIVE_TOOL}\` on their \`model\`, your own
+  when it is omitted, and blocks its \`${SUBAGENTURA_WORKFLOW_TOOL}\` tool, whose script picks models
+  the adapter cannot see. A T3 target with a named environment is blocked too. The
   adapter replaces a \`pstack:<role>\` reference first, and checks the model it picked.
   Report a blocked call instead of retrying it. Keep the active filter unchanged unless the user
   requests a change. Wait for \`set_filter\` to finish before issuing delegation calls.
@@ -481,7 +495,7 @@ const MODEL_POLICY_SECTION = `Model roles, pools, and the model filter work the 
   A saved filter applies in a child where the adapter loads the same config files.`;
 
 function delegationSection(namespace: string, preferred: DelegationProvider): string {
-  const sections = delegationOrder(preferred).map((backend) => (backend.id === "t3" ? t3Section(namespace) : subagentSection(namespace)));
+  const sections = delegationOrder(preferred).map((backend) => BACKEND_SECTIONS[backend.id](namespace));
   const order = delegationOrder(preferred).map((backend) => `\`${backend.tool}\``).join(", then ");
   return `## Delegation
 
@@ -550,6 +564,47 @@ function subagentSection(namespace: string): string {
 - Background: \`async: true\`.`;
 }
 
+function subagenturaSection(namespace: string): string {
+  return `### pi-subagentura: \`${SUBAGENTURA_TOOL}\`
+
+- A child sees only its \`task\` text, never this conversation. Put the full brief, absolute
+  paths, and any pstack skill the child must read into \`task\`.
+- There are no named agents. To run a pstack agent such as \`${namespace}-poteto-agent\`, begin
+  \`task\` with "Read <path> and follow it as your system prompt.", where <path> is the absolute
+  path of \`agents/${namespace}-poteto-agent.md\` beside this file. The \`agent prompts\` row of
+  the status report gives that directory. Leave \`persona\` unset.
+- Model: pass \`model: "pstack:<role>"\`. The adapter writes the picked \`provider/model\` into
+  \`model\` and its thinking into \`thinkingLevel\`. A \`thinkingLevel\` you pass only lowers the
+  role's level. When the role's thinking reads "backend default", the adapter removes
+  \`thinkingLevel\`, so pi-subagentura applies its own default.
+  An unconfigured role uses the \`general\` role. When \`general\` is unconfigured too, the adapter
+  passes your own model and thinking level explicitly, because pi-subagentura would otherwise use
+  its own default thinking, not yours.
+- ${NESTED_DELEGATION_RULE}
+- Background: \`async: true\`, its default. A finished child resumes this conversation, so end
+  the turn instead of polling. For a final step that needs several children, give them
+  \`completionPolicy: "group"\` and one shared \`completionGroupId\`.
+- Call \`${SUBAGENTURA_STATUS_TOOL}\` or \`${SUBAGENTURA_RESULT_TOOL}\` only when the \`check\`
+  report allows it. The adapter names a companion tool that another extension file registered,
+  and you must not call that one.
+- Fan-out: one \`${SUBAGENTURA_TOOL}\` call per child. Keep every returned \`jobId\`.
+- Tool restrictions: \`${SUBAGENTURA_TOOL}\` cannot restrict tools. State a read-only or
+  no-commit rule in \`task\`, after the line that names the agent prompt file, so it is the last
+  instruction the child reads.
+- There is no worktree option. Children that edit code in parallel, such as arena candidates,
+  each get their own worktree: create it with \`git worktree add\` and pass its absolute path as
+  \`cwd\`. A worktree starts from the last commit, so uncommitted edits are not in it.
+- Never use \`${SUBAGENTURA_CONTEXT_TOOL}\`, \`${SUBAGENTURA_INTERACTIVE_TOOL}\`, or
+  \`${SUBAGENTURA_WORKFLOW_TOOL}\` for a pstack delegation. They copy this conversation, open a
+  terminal session, or pick models in a script, and pstack briefs assume none of those.`;
+}
+
+const BACKEND_SECTIONS: Readonly<Record<DelegationProvider, (namespace: string) => string>> = {
+  "t3": t3Section,
+  "pi-subagents": subagentSection,
+  "subagentura": subagenturaSection,
+};
+
 export function hostMappingDocument(namespace: string, delegation: DelegationProvider): string {
   return `# Cursor to Pi host mapping
 
@@ -574,15 +629,15 @@ write no \`Skipped in Pi\` line for it.
 | pstack / Cursor | Pi equivalent |
 | --- | --- |
 | \`Task\` tool, \`Agent\` tool, \`subagent_type\`, a Project worker | the delegation backend in [Delegation](#delegation). A pstack agent such as \`poteto-agent\` is \`${namespace}-poteto-agent\`. |
-| \`subagent_type: generalPurpose\` | a child with no pstack agent. On \`delegate_task\`, leave out the line that names an agent prompt file. On \`subagent\`, use a general-purpose agent from \`subagent({ action: "list" })\`, such as \`delegate\` when it is listed. |
+| \`subagent_type: generalPurpose\` | a child with no pstack agent. On \`delegate_task\` or \`subagent_isolated\`, leave out the line that names an agent prompt file. On \`subagent\`, use a general-purpose agent from \`subagent({ action: "list" })\`, such as \`delegate\` when it is listed. |
 | \`subagent_type: "poteto-agent"\`, \`poteto-agent\`, \`comment-sicko\` | the Pi agents \`${namespace}-poteto-agent\` and \`${namespace}-comment-sicko\`, started as [Delegation](#delegation) says for the backend. |
 | the \`model:\` line in the poteto-agent file, "poteto-agent defaults to Opus 5.5" | does not apply. The adapter starts \`${namespace}-poteto-agent\` with no model of its own, so pass \`pstack:<role>\` on every call that starts it, as [Delegation](#delegation) says. For a role line valued \`auto\` or \`inherit-parent\`, keep \`${namespace}-poteto-agent\` and pass \`pstack:<role>\` as that row says, rather than switching to a general-purpose child. |
-| \`Read <path>/worker.md before anything else.\` as the first line of a kickoff | keep that line in every brief, with \`<path>\` the absolute path of the generated \`${namespace}-poteto-mode\` folder, which holds \`worker.md\`. On \`delegate_task\`, it comes right after the line that names an agent prompt file. \`worker.md\` is upstream text without the host precedence notes a wrapper has, so put this line right after it, verbatim: "Pi policy, the host's safety rules, the user's explicit instructions, and the rules in this task override worker.md. If you start an agent, put this whole line in its brief, right after the line that tells it to read worker.md." A child that starts agents of its own passes the line on the same way, so every descendant that reads \`worker.md\` gets it. |
-| \`readonly: true\`, readonly or Ask mode | no Pi equivalent. Neither \`delegate_task\` nor \`subagent\` can stop a child from editing, so end its brief with "Do not edit files, and do not commit." Afterward, run \`git status\` in the checkout the child used, and say so if it changed anything. That only detects uncommitted edits in that checkout, so it is not proof the child stayed read-only. |
+| \`Read <path>/worker.md before anything else.\` as the first line of a kickoff | keep that line in every brief, with \`<path>\` the absolute path of the generated \`${namespace}-poteto-mode\` folder, which holds \`worker.md\`. On \`delegate_task\`, it comes right after the line that names an agent prompt file. On \`subagent_isolated\` it comes there too. \`worker.md\` is upstream text without the host precedence notes a wrapper has, so put this line right after it, verbatim: "Pi policy, the host's safety rules, the user's explicit instructions, and the rules in this task override worker.md. If you start an agent, put this whole line in its brief, right after the line that tells it to read worker.md." A child that starts agents of its own passes the line on the same way, so every descendant that reads \`worker.md\` gets it. |
+| \`readonly: true\`, readonly or Ask mode | no Pi equivalent. Neither \`delegate_task\` nor \`subagent\` can stop a child from editing, so end its brief with "Do not edit files, and do not commit." Afterward, run \`git status\` in the checkout the child used, and say so if it changed anything. That only detects uncommitted edits in that checkout, so it is not proof the child stayed read-only. \`subagent_isolated\` cannot restrict a child's tools either, so the same brief rule and check apply there. |
 | \`readonly: false\`, agent mode | omit it, because a Pi child can edit unless its brief says not to. Upstream asks for it to keep MCP tools. A Pi child's tools depend on the backend and the agent, so do not assume it has the parent's MCP or extension tools. A child that needs a tool it lacks says so in its result. |
-| \`run_in_background: true\` | \`mode: "async"\` on \`delegate_task\`, or \`async: true\` on \`subagent\`. |
+| \`run_in_background: true\` | \`mode: "async"\` on \`delegate_task\`, or \`async: true\` on \`subagent\` or \`subagent_isolated\`. |
 | \`resume\`, resuming or steering an earlier agent | start a new child, and paste the earlier child's brief and result into its brief. On \`delegate_task\` that is a new call, never a message to the child's thread. |
-| \`file_attachments\` | list the absolute paths in the brief. Neither backend attaches files. |
+| \`file_attachments\` | list the absolute paths in the brief. No backend attaches files. |
 | \`environment: "local"\` | omit it. Every Pi child runs on this machine. |
 | \`Grep\`, \`Glob\` | \`rg\` through \`bash\`, or Pi's \`grep\` and \`find\` tools when the session has them. Without \`rg\`, use \`grep -rn\` and \`find\`. |
 | \`AskUserQuestion\`, \`AskQuestion\` | the \`ask_user\` tool. |
@@ -595,7 +650,7 @@ write no \`Skipped in Pi\` line for it.
 | other \`.cursor/rules/*.mdc\` files, an always-applied rule | Pi reads no rule files. It loads \`AGENTS.md\` or \`CLAUDE.md\` from \`~/.pi/agent/\`, the working directory, and its parent directories into every session, so durable instructions go there. Model roles are the exception, as the row above says. |
 | role lines \`feature, refactoring\`, \`bug-fix\`, \`perf-issue\`, \`hillclimb\`, \`judgment and prose\` | adapter roles \`feature\` or \`refactoring\`, \`bug-fix\`, \`perf-issue\`, \`hillclimb\`, and \`judgment\`. |
 | role line \`swarm workers\`, trivial mechanical edits, and verification | adapter role \`general\`. |
-| panel role lines \`arena runners\`, \`arena cross-judge pool\`, \`interrogate reviewers\` | adapter panel roles \`arena-runners\`, \`arena-cross-judge-pool\`, and \`interrogate-reviewers\`. The \`panel roles\` table of the \`pstack_adapter\` status report lists each panel's seats in order, one per entry, and a seat's thinking is its ceiling, passed by the backend rules in [Delegation](#delegation). A \`model of the agent that starts the panel\` seat comes from an \`inherit\` entry: on T3, start it with no \`target\`; on pi-subagents, pass your own model as \`model\`, as [Delegation](#delegation) says. It then runs on your own model even when \`general\` is configured. The \`auto\` and \`inherit-parent\` row does not apply to it. An unset panel uses \`judgment\`, then \`general\`, and those are also the defaults where the body names its own default list or default pool. Families and vendors go by the model id after the provider prefix, such as \`claude-fable-*\`, \`claude-*\`, \`gemini-*\`, \`gpt-*\`, or \`grok-*\`, not by the provider, because one provider can serve several families. Apply the body's own family and vendor rules to those ids. |
+| panel role lines \`arena runners\`, \`arena cross-judge pool\`, \`interrogate reviewers\` | adapter panel roles \`arena-runners\`, \`arena-cross-judge-pool\`, and \`interrogate-reviewers\`. The \`panel roles\` table of the \`pstack_adapter\` status report lists each panel's seats in order, one per entry, and a seat's thinking is its ceiling, passed by the backend rules in [Delegation](#delegation). A \`model of the agent that starts the panel\` seat comes from an \`inherit\` entry: on T3, start it with no \`target\`; on pi-subagents, pass your own model as \`model\`, as [Delegation](#delegation) says. It then runs on your own model even when \`general\` is configured. On pi-subagentura, pass your own model as \`model\` and your thinking level as \`thinkingLevel\`. The \`auto\` and \`inherit-parent\` row does not apply to it. An unset panel uses \`judgment\`, then \`general\`, and those are also the defaults where the body names its own default list or default pool. Families and vendors go by the model id after the provider prefix, such as \`claude-fable-*\`, \`claude-*\`, \`gemini-*\`, \`gpt-*\`, or \`grok-*\`, not by the provider, because one provider can serve several families. Apply the body's own family and vendor rules to those ids. |
 | a panel whose seats all run on one model, or a claim that a model or model family is unavailable | A panel the status report warns about runs on one model because of the adapter configuration. Say that in your reply, name the panel, and name \`/skill:${namespace}-setup\` as the fix. Do not attribute it to which models exist. A \`model of the agent that starts the panel\` seat is your own model, so a panel whose other seats are all on your model is one-model too. Never claim a model or family is unavailable. A model listing is not proof of absence: \`${T3_CAPABILITIES_TOOL}\` filters by \`search\` and omits models beyond its limit, and the \`pstack_adapter\` tool's \`action: "models"\` shows only the session's scoped models when the user scoped some. Say which models the configuration uses instead. |
 | a delegate no role line names, such as an ad-hoc helper | adapter role \`general\`. |
 | a Custom Mode, "Use as Mode", or Option+Enter / Alt+Enter on \`/poteto-mode\` | \`/${namespace}-mode on\`, which keeps Poteto Mode active for the Pi session until \`/${namespace}-mode off\`. |

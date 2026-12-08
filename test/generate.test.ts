@@ -408,12 +408,12 @@ test("every upstream role line maps to an adapter role, so no delegate falls bac
 test("both delegation backends pass the nested delegation rule down to every child", () => {
   const root = makeTempDir("host-mapping-nested");
   const pluginDir = writePluginFixture(root, { skills: [{ name: "unslop", body: "b\n" }] });
-  for (const delegation of ["t3", "pi-subagents"] as const) {
+  for (const delegation of ["t3", "pi-subagents", "subagentura"] as const) {
     const result = run({ pluginDir, cacheRoot: join(root, `cache-${delegation}`), delegation });
     const mapping = readFileSync(join(result.outDir, "adapter", "host-mapping.md"), "utf8");
     const sections = mapping.split(/^### /m).slice(1);
 
-    assert.equal(sections.length, 2, delegation);
+    assert.equal(sections.length, 3, delegation);
     for (const section of sections) {
       const heading = section.split("\n")[0] ?? "";
       assert.match(section, /every agent that delegates, a child included, gives each new child an\s+explicit role/, heading);
@@ -653,7 +653,7 @@ test("a pi-subagents preference reverses the order in wrappers and the host mapp
   const wrapper = readFileSync(join(subagents.skillsDir, "pistack-arena", "SKILL.md"), "utf8");
   assert.ok(wrapper.indexOf("1. pi-subagents' `subagent`") < wrapper.indexOf("2. T3 Code's"));
   const mapping = readFileSync(join(subagents.outDir, "adapter", "host-mapping.md"), "utf8");
-  assert.match(mapping, /first usable tool in the configured order, `subagent`, then `mcp__t3-code__delegate_task`\./);
+  assert.match(mapping, /first usable tool in the configured order, `subagent`, then `mcp__t3-code__delegate_task`, then `subagent_isolated`\./);
   assert.match(mapping, /Use only the backend the adapter resolved/);
   assert.ok(mapping.indexOf("### pi-subagents") < mapping.indexOf("### T3 Code"));
 });

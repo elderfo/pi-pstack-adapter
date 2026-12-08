@@ -143,3 +143,36 @@ test("an inherit panel seat runs on the session's own model even when general is
   assert.match(row, /comes from an `inherit` entry: on T3, start it with no `target`; on pi-subagents, pass your own model as `model`, as \[Delegation\]\(#delegation\) says\. It then runs on your own model even when `general` is configured/);
   assert.match(row, /The `auto` and `inherit-parent` row does not apply to it\./);
 });
+
+test("the host mapping has a pi-subagentura section: the child reads the agent prompt file, and a read-only rule goes in the brief", () => {
+  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+    const document = hostMappingDocument("pistack", backend);
+    const section = document.split(/^### /m).find((part) => part.startsWith("pi-subagentura: `subagent_isolated`")) ?? "";
+    assert.ok(section !== "", backend);
+    assert.match(section, /There are no named agents\. To run a pstack agent such as `pistack-poteto-agent`, begin\n  `task` with "Read <path> and follow it as your system prompt\.", where <path> is the absolute\n  path of `agents\/pistack-poteto-agent\.md` beside this file/, backend);
+    assert.match(section, /Tool restrictions: `subagent_isolated` cannot restrict tools\. State a read-only or\n  no-commit rule in `task`, after the line that names the agent prompt file/, backend);
+    assert.match(section, /Model: pass `model: "pstack:<role>"`\. The adapter writes the picked `provider\/model` into\n  `model` and its thinking into `thinkingLevel`/, backend);
+    assert.match(section, /the adapter\n  passes your own model and thinking level explicitly, because pi-subagentura would otherwise use\n  its own default thinking, not yours/, backend);
+    assert.match(section, /Call `get_subagent_status` or `get_subagent_result` only when the `check`\n  report allows it/, backend);
+    assert.match(section, /Never use `subagent_with_context`, `subagent_interactive`, or\n  `workflow` for a pstack delegation/, backend);
+    assert.match(section, /every agent that delegates, a child included, gives each new child an\s+explicit role/, backend);
+  }
+  const preferred = hostMappingDocument("pistack", "subagentura");
+  assert.match(preferred, /first usable tool in the configured order, `subagent_isolated`, then `mcp__t3-code__delegate_task`, then `subagent`\./);
+  assert.ok(preferred.indexOf("### pi-subagentura") < preferred.indexOf("### T3 Code"));
+  assert.ok(hostMappingDocument("pistack", "t3").indexOf("### pi-subagents") < hostMappingDocument("pistack", "t3").indexOf("### pi-subagentura"));
+});
+
+test("the host mapping's shared rows and model policy say how pi-subagentura takes panel seats, read-only rules, and the filter", () => {
+  const document = hostMappingDocument("pistack", "subagentura");
+  const row = (start: string) => document.split("\n").find((line) => line.startsWith(start)) ?? "";
+  assert.match(document, /on pi-subagentura,\n  `model: "<provider\/model>", thinkingLevel: "<level>"`/);
+  assert.match(document, /no\n  `thinkingLevel` on pi-subagentura/);
+  assert.match(document, /passes your own model and thinking level on pi-subagentura\./);
+  assert.match(document, /On pi-subagentura it checks `subagent_isolated`,\n  `subagent_with_context`, and `subagent_interactive` on their `model`, your own\n  when it is omitted, and blocks its `workflow` tool/);
+  assert.match(row("| `readonly: true`"), /`subagent_isolated` cannot restrict a child's tools either, so the same brief rule and check apply there\. \|$/);
+  assert.match(row("| `run_in_background: true`"), /`async: true` on `subagent` or `subagent_isolated`/);
+  assert.match(row("| `subagent_type: generalPurpose`"), /On `delegate_task` or `subagent_isolated`, leave out the line that names an agent prompt file/);
+  assert.match(row("| `Read <path>/worker.md before anything else.`"), /On `subagent_isolated` it comes there too\./);
+  assert.match(row("| panel role lines `arena runners`"), /On pi-subagentura, pass your own model as `model` and your thinking level as `thinkingLevel`\./);
+});

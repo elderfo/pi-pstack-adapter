@@ -15,12 +15,21 @@ export const T3_DELEGATE_TOOL = `${T3_TOOL_PREFIX}delegate_task`;
 export const T3_STATUS_TOOL = `${T3_TOOL_PREFIX}task_status`;
 export const T3_CAPABILITIES_TOOL = `${T3_TOOL_PREFIX}orchestrator_capabilities`;
 
+export const SUBAGENTURA_TOOL = "subagent_isolated";
+export const SUBAGENTURA_CONTEXT_TOOL = "subagent_with_context";
+export const SUBAGENTURA_INTERACTIVE_TOOL = "subagent_interactive";
+export const SUBAGENTURA_WORKFLOW_TOOL = "workflow";
+export const SUBAGENTURA_STATUS_TOOL = "get_subagent_status";
+export const SUBAGENTURA_RESULT_TOOL = "get_subagent_result";
+export const SUBAGENTURA_SPAWN_TOOLS: readonly string[] = [SUBAGENTURA_TOOL, SUBAGENTURA_CONTEXT_TOOL, SUBAGENTURA_INTERACTIVE_TOOL];
+
 export interface DelegationBackend {
   readonly id: DelegationProvider;
   readonly label: string;
   readonly tool: string;
   readonly companions: readonly string[];
   readonly requiredParameters: readonly string[];
+  readonly roleArgument: string;
 }
 
 export const DELEGATION_BACKENDS: Readonly<Record<DelegationProvider, DelegationBackend>> = {
@@ -30,6 +39,7 @@ export const DELEGATION_BACKENDS: Readonly<Record<DelegationProvider, Delegation
     tool: T3_DELEGATE_TOOL,
     companions: [T3_CAPABILITIES_TOOL, T3_STATUS_TOOL],
     requiredParameters: ["task", "target", "mode"],
+    roleArgument: '`target: { providerInstanceId: "pi", model: "pstack:<role>" }`',
   },
   "pi-subagents": {
     id: "pi-subagents",
@@ -37,10 +47,19 @@ export const DELEGATION_BACKENDS: Readonly<Record<DelegationProvider, Delegation
     tool: SUBAGENT_TOOL,
     companions: [],
     requiredParameters: ["agent", "task", "async", "model"],
+    roleArgument: '`model: "pstack:<role>"` on the call and on each `tasks` entry, `chain` step, and `parallel` entry',
+  },
+  "subagentura": {
+    id: "subagentura",
+    label: "pi-subagentura",
+    tool: SUBAGENTURA_TOOL,
+    companions: [SUBAGENTURA_STATUS_TOOL, SUBAGENTURA_RESULT_TOOL],
+    requiredParameters: ["task", "model", "thinkingLevel", "async"],
+    roleArgument: '`model: "pstack:<role>"`, which the adapter turns into `model` and `thinkingLevel`',
   },
 };
 
-export const DELEGATION_PROVIDERS: readonly DelegationProvider[] = ["t3", "pi-subagents"];
+export const DELEGATION_PROVIDERS: readonly DelegationProvider[] = ["t3", "pi-subagents", "subagentura"];
 export const DEFAULT_DELEGATION: DelegationProvider = "t3";
 
 export function isDelegationProvider(value: unknown): value is DelegationProvider {
@@ -103,11 +122,30 @@ export function resolveDelegation(
     }
     const companions = backend.companions.filter((name) => {
       const companion = callableTool(tools, name);
-      return companion !== undefined && (backend.id !== "t3" || fromT3Bridge(companion, host));
+      if (companion === undefined) return false;
+      if (backend.id === "t3") return fromT3Bridge(companion, host);
+      if (backend.id === "subagentura") return sameExtensionFile(companion, tool, host);
+      return true;
     });
     return { kind: "resolved", backend, tool, companions };
   }
   return { kind: "unavailable", problems };
+}
+
+function sameExtensionFile(tool: ToolPresence, owner: ToolPresence, host: DelegationHost): boolean {
+  const path = tool.sourceInfo?.path;
+  const ownerPath = owner.sourceInfo?.path;
+  if (!path || !ownerPath) return false;
+  return samePath(path, ownerPath, host.platform ?? process.platform);
+}
+
+export function gatesSubagenturaWorkflow(tools: readonly ToolPresence[], host: DelegationHost = {}): boolean {
+  const isolated = tools.find((tool) => tool.name === SUBAGENTURA_TOOL);
+  if (isolated === undefined) return false;
+  const workflows = tools.filter((tool) => tool.name === SUBAGENTURA_WORKFLOW_TOOL);
+  const provablyElsewhere = (workflow: ToolPresence) =>
+    Boolean(workflow.sourceInfo?.path && isolated.sourceInfo?.path) && !sameExtensionFile(workflow, isolated, host);
+  return workflows.length === 0 || !workflows.every(provablyElsewhere);
 }
 
 function fromT3Bridge(tool: ToolPresence, host: DelegationHost): boolean {

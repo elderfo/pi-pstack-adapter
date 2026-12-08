@@ -1,5 +1,5 @@
 import { splitModelSpec } from "./config.ts";
-import { SUBAGENT_TOOL, T3_DELEGATE_TOOL } from "./delegation.ts";
+import { SUBAGENTURA_SPAWN_TOOLS, SUBAGENTURA_WORKFLOW_TOOL, SUBAGENT_TOOL, T3_DELEGATE_TOOL } from "./delegation.ts";
 import { safeEcho } from "./echo.ts";
 import { type ModelFilter, describeFilter, isRestricting, modelAllowed } from "./filter.ts";
 
@@ -9,6 +9,7 @@ export interface GateContext {
   readonly filter?: ModelFilter;
   readonly parentModel?: string;
   readonly resolveModel: (model: string) => string | undefined;
+  readonly subagenturaWorkflow?: boolean;
 }
 
 const ALLOW: GateDecision = { kind: "allow" };
@@ -23,7 +24,21 @@ export function gateDelegation(toolName: string, input: unknown, context: GateCo
   const args = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
   if (toolName === T3_DELEGATE_TOOL) return gateT3(args, context);
   if (toolName === SUBAGENT_TOOL) return gateSubagent(args, context);
+  if (SUBAGENTURA_SPAWN_TOOLS.includes(toolName)) return gateSubagentura(toolName, args, context);
+  if (toolName === SUBAGENTURA_WORKFLOW_TOOL && context.subagenturaWorkflow !== false) {
+    return block(
+      "pi-subagentura's `workflow` script picks its children's models, where the adapter cannot check them. Start each child with `subagent_isolated` and an allowed `model` instead.",
+      context.filter as ModelFilter,
+    );
+  }
   return ALLOW;
+}
+
+function gateSubagentura(toolName: string, args: Record<string, unknown>, context: GateContext): GateDecision {
+  const scoped = { ...context, filter: context.filter as ModelFilter };
+  const where = `\`${toolName}\``;
+  if (args.model === undefined) return checkParent(where, scoped);
+  return checkModel(args.model, where, scoped);
 }
 
 function block(reason: string, filter: ModelFilter): GateDecision {
