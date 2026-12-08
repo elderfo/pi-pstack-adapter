@@ -103,14 +103,18 @@ skill.
 
 ## Set up workflows that delegate or ask questions
 
-Some workflows hand work to subagents or ask you multiple-choice questions. Two providers can run
-the subagents:
+Some workflows hand work to subagents or ask you multiple-choice questions. Three providers can
+run the subagents:
 
 - **T3 Code.** When Pi runs inside [T3 Code](https://github.com/pingdotgg/t3code), workflows
   delegate through T3's `delegate_task` tool. Each child appears in T3, can run on any provider
   and model T3 offers, and can work in its own worktree. You install nothing extra.
 - **pi-subagents.** Outside T3 Code, install `pi-subagents`. The pstack agents appear as
   `pistack-comment-sicko` and `pistack-poteto-agent`.
+- **pi-subagentura.** If you already use
+  [pi-subagentura](https://www.npmjs.com/package/pi-subagentura), workflows delegate through its
+  `subagent_isolated` tool, so you need no second sub-agent extension. It has no named agents, so
+  a child reads the pstack agent's prompt file instead.
 
 For multiple-choice questions, install `pi-ask-user`:
 
@@ -119,8 +123,9 @@ pi install npm:pi-subagents
 pi install npm:pi-ask-user
 ```
 
-When both providers are available, the adapter uses T3 Code. To prefer `pi-subagents`, set
-`"delegation": "pi-subagents"` in the adapter config, or set `PISTACK_DELEGATION=pi-subagents`.
+When several providers are available, the adapter uses T3 Code, then `pi-subagents`, then
+`pi-subagentura`. To prefer another one, set `"delegation"` in the adapter config to
+`"pi-subagents"` or `"subagentura"`, or set `PISTACK_DELEGATION` to the same value.
 Restart Pi or run `/reload` after changing it. `/pistack-status` shows the order and the
 provider the session uses.
 
@@ -128,7 +133,9 @@ When a delegating workflow starts, the adapter turns on that provider's tool, ev
 it off in the tool selector. While Poteto Mode is on, it turns the tool on for every prompt.
 
 The adapter uses T3's tools only when T3 Code itself provides them. It ignores a tool with the
-same name from another extension or MCP server.
+same name from another extension or MCP server. Likewise, it uses pi-subagentura's
+`get_subagent_status` and `get_subagent_result` only when the extension file that registered
+`subagent_isolated` registered them too.
 
 ## Choose models for pstack roles
 
@@ -244,14 +251,17 @@ blocks a role with no allowed entry, and does not move its work to `general` or 
 model. It blocks a role that inherits when the filter excludes your session's model. It blocks a
 panel seat on an excluded model, and the other seats still run.
 
-The adapter checks every `delegate_task` and `subagent` call in the session, not only the calls
-pstack workflows make. It blocks a call that would run on an excluded model, and a call it
+The adapter checks every `delegate_task` and `subagent` call in the session, and every call to
+pi-subagentura's `subagent_isolated`, `subagent_with_context`, and `subagent_interactive`, not
+only the calls pstack workflows make. It blocks a call that would run on an excluded model, and a call it
 cannot check, such as:
 
 - a call with no model while the filter excludes your session's model
 - a model Pi does not know
 - a T3 provider other than Pi, or a T3 target that names an environment
 - a `subagent` child without a model, or a `subagent` workflow script
+- pi-subagentura's `workflow` tool, whose script picks its own models, and a pi-subagentura
+  model that is not an exact `provider/model` id
 - a `subagent` action that restarts, refines, steers, or schedules a child, opens a project
   session, or configures a watchdog
 

@@ -28,7 +28,7 @@ interface Tool {
 
 const MODELS = ["claude-opus-5-5", "gpt-6.1-sol", "kimi-k3"].map((id) => ({ provider: "cliproxyapi", id, reasoning: true }));
 
-async function host() {
+async function host(registered: readonly unknown[] = []) {
   const handlers = new Map<string, Handler[]>();
   const tools = new Map<string, Tool>();
   const branch: unknown[] = [];
@@ -38,7 +38,7 @@ async function host() {
     registerCommand: () => {},
     sendMessage: () => {},
     appendEntry: (customType: string, data: unknown) => branch.push({ type: "custom", customType, data }),
-    getAllTools: () => [],
+    getAllTools: () => registered,
     getActiveTools: () => [],
     setActiveTools: () => {},
     events: { emit: () => {}, on: () => {} },
@@ -196,4 +196,44 @@ test("a config file the adapter cannot read blocks delegation until a session fi
   } finally {
     writeFileSync(path, before, "utf8");
   }
+});
+
+test("pi-subagentura calls are routed and gated through the real tool_call handler", async () => {
+  const file = join(root, "pi-subagentura", "src", "subagent.ts");
+  const session = await host([
+    { name: "subagent_isolated", sourceInfo: { path: file } },
+    { name: "workflow", sourceInfo: { path: file } },
+  ]);
+  await session.emit("session_start", { reason: "startup" });
+  await session.call({ action: "set_model", role: "feature", model: ["cliproxyapi/claude-opus-5-5:high", "cliproxyapi/gpt-6.1-sol:xhigh"] });
+
+  const routed: Record<string, unknown> = { task: "x", model: "pstack:feature:medium" };
+  assert.equal(await session.delegate("subagent_isolated", routed), undefined);
+  assert.deepEqual(routed, { task: "x", model: "cliproxyapi/claude-opus-5-5", thinkingLevel: "medium" });
+  assert.equal(await session.delegate("workflow", { script: "x" }), undefined, "no filter, no gate");
+
+  await session.call({ action: "set_filter", exclude: ["claude-*"] });
+  const filtered: Record<string, unknown> = { task: "x", model: "pstack:feature" };
+  assert.equal(await session.delegate("subagent_isolated", filtered), undefined);
+  assert.deepEqual(filtered, { task: "x", model: "cliproxyapi/gpt-6.1-sol", thinkingLevel: "xhigh" });
+  const omitted = (await session.delegate("subagent_with_context", { task: "x" })) as { block?: boolean; reason?: string };
+  assert.equal(omitted.block, true, "an omitted model is the excluded parent model");
+  assert.match(omitted.reason ?? "", /`subagent_with_context` names no model/);
+  assert.equal(await session.delegate("subagent_interactive", { task: "x", model: "cliproxyapi/kimi-k3" }), undefined);
+  const interactive = (await session.delegate("subagent_interactive", { task: "x" })) as { block?: boolean; reason?: string };
+  assert.equal(interactive.block, true, "the pinned parent model is the excluded one");
+  assert.match(interactive.reason ?? "", /asks for `cliproxyapi\/claude-opus-5-5`, which the filter excludes/);
+  const workflow = (await session.delegate("workflow", { script: "x" })) as { block?: boolean; reason?: string };
+  assert.equal(workflow.block, true);
+  assert.match(workflow.reason ?? "", /pi-subagentura's `workflow` script picks its children's models/);
+  await session.call({ action: "set_filter", clear: true });
+
+  const elsewhere = await host([
+    { name: "subagent_isolated", sourceInfo: { path: file } },
+    { name: "workflow", sourceInfo: { path: join(root, "other", "index.ts") } },
+  ]);
+  await elsewhere.emit("session_start", { reason: "startup" });
+  await elsewhere.call({ action: "set_filter", exclude: ["claude-*"] });
+  assert.equal(await elsewhere.delegate("workflow", { script: "x" }), undefined, "another extension's workflow tool is not gated");
+  await elsewhere.call({ action: "set_filter", clear: true });
 });

@@ -1,5 +1,12 @@
 import { splitModelSpec } from "./config.ts";
-import { SUBAGENT_TOOL, T3_DELEGATE_TOOL } from "./delegation.ts";
+import {
+  SUBAGENTURA_INTERACTIVE_TOOL,
+  SUBAGENTURA_SPAWN_TOOLS,
+  SUBAGENTURA_WORKFLOW_TOOL,
+  SUBAGENT_TOOL,
+  T3_DELEGATE_TOOL,
+  subagenturaCanAddress,
+} from "./delegation.ts";
 import { safeEcho } from "./echo.ts";
 import { type ModelFilter, describeFilter, isRestricting, modelAllowed } from "./filter.ts";
 
@@ -9,6 +16,7 @@ export interface GateContext {
   readonly filter?: ModelFilter;
   readonly parentModel?: string;
   readonly resolveModel: (model: string) => string | undefined;
+  readonly subagenturaWorkflow?: boolean;
 }
 
 const ALLOW: GateDecision = { kind: "allow" };
@@ -23,6 +31,34 @@ export function gateDelegation(toolName: string, input: unknown, context: GateCo
   const args = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
   if (toolName === T3_DELEGATE_TOOL) return gateT3(args, context);
   if (toolName === SUBAGENT_TOOL) return gateSubagent(args, context);
+  if (SUBAGENTURA_SPAWN_TOOLS.includes(toolName)) return gateSubagentura(toolName, args, context);
+  if (toolName === SUBAGENTURA_WORKFLOW_TOOL && context.subagenturaWorkflow !== false) {
+    return block(
+      "pi-subagentura's `workflow` script picks its children's models, where the adapter cannot check them. Start each child with `subagent_isolated` and an allowed `model` instead.",
+      context.filter as ModelFilter,
+    );
+  }
+  return ALLOW;
+}
+
+function gateSubagentura(toolName: string, args: Record<string, unknown>, context: GateContext): GateDecision {
+  const filter = context.filter as ModelFilter;
+  const scoped = { ...context, filter };
+  const where = `\`${toolName}\``;
+  if (args.model === undefined) {
+    if (toolName !== SUBAGENTURA_INTERACTIVE_TOOL) return checkParent(where, scoped);
+    return block(`${where} names no model, so its child Pi process starts on Pi's default model, not this session's, and the adapter cannot check it. Name an allowed model.`, filter);
+  }
+  const decision = checkModel(args.model, where, scoped);
+  if (decision.kind === "block") return decision;
+  const requested = args.model as string;
+  const resolved = context.resolveModel(splitModelSpec(requested.trim()).model) as string;
+  if (requested !== resolved || !subagenturaCanAddress(resolved)) {
+    return block(
+      `${where} asks for ${safeEcho(requested)}, and pi-subagentura looks a model up by that exact text, falling back to the parent's model when it finds none, so the child might not run on \`${resolved}\`. Pass the exact \`provider/model\` id with one \`/\`, no spaces, and no \`:<level>\` suffix, and put the level in \`thinkingLevel\`.`,
+      filter,
+    );
+  }
   return ALLOW;
 }
 

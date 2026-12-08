@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { agentDir, cacheRoot } from "../src/paths.ts";
 import { test } from "node:test";
 import { CERTIFIED } from "../src/certified.ts";
+import { delegationOrder } from "../src/delegation.ts";
 import {
   environmentLayer,
   joinModelSpec,
@@ -170,6 +171,17 @@ test("delegation prefers T3 by default, and a later layer or PISTACK_DELEGATION 
     environmentLayer({ PISTACK_DELEGATION: " T3 " } as NodeJS.ProcessEnv),
   ]);
   assert.equal(config.delegation, "t3");
+});
+
+test("delegation: subagentura and PISTACK_DELEGATION=subagentura select pi-subagentura, and the default order ends with it", () => {
+  assert.equal(mergeConfig([layer("global", { delegation: "subagentura" })]).delegation, "subagentura");
+  assert.equal(mergeConfig([environmentLayer({ PISTACK_DELEGATION: " SubAgentura " } as NodeJS.ProcessEnv)]).delegation, "subagentura");
+  assert.equal(
+    mergeConfig([layer("global", { delegation: "t3" }), environmentLayer({ PISTACK_DELEGATION: "subagentura" } as NodeJS.ProcessEnv)]).delegation,
+    "subagentura",
+  );
+  assert.deepEqual(delegationOrder(mergeConfig([]).delegation).map((backend) => backend.id), ["t3", "pi-subagents", "subagentura"]);
+  assert.deepEqual(delegationOrder("subagentura").map((backend) => backend.tool), ["subagent_isolated", "mcp__t3-code__delegate_task", "subagent"]);
 });
 
 test("an unknown delegation backend names the layer and the accepted values", () => {

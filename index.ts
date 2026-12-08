@@ -7,7 +7,15 @@ import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { registerDelegationActivation } from "./src/activation.ts";
 import { registerAgents, unregisteredAgentDiagnostics, type RuntimeRegistration } from "./src/agents.ts";
-import { DEFAULT_DELEGATION, SUBAGENT_TOOL, T3_DELEGATE_TOOL } from "./src/delegation.ts";
+import {
+  DEFAULT_DELEGATION,
+  SUBAGENTURA_SPAWN_TOOLS,
+  SUBAGENTURA_WORKFLOW_TOOL,
+  SUBAGENT_TOOL,
+  T3_DELEGATE_TOOL,
+  type ToolPresence,
+  gatesSubagenturaWorkflow,
+} from "./src/delegation.ts";
 import {
   FILTER_ENTRY_TYPE,
   type ModelFilter,
@@ -148,13 +156,16 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("tool_call", async (event, ctx) => {
-    if (event.toolName !== T3_DELEGATE_TOOL && event.toolName !== SUBAGENT_TOOL) return;
+    if (!DELEGATION_TOOL_NAMES.has(event.toolName)) return;
+    const subagenturaWorkflow = event.toolName === SUBAGENTURA_WORKFLOW_TOOL && gatesSubagenturaWorkflow(pi.getAllTools() as unknown as ToolPresence[]);
+    if (event.toolName === SUBAGENTURA_WORKFLOW_TOOL && !subagenturaWorkflow) return;
     const unreadable = configBlock();
     if (unreadable) return unreadable;
     const currentGateContext = () => ({
       filter: filterOf(activeFilter(sessionFilter, savedFilter)),
       parentModel: parentModelOf(ctx),
       resolveModel: (model: string) => resolveRegistryModel(ctx, model),
+      subagenturaWorkflow,
     });
     const context = currentGateContext();
     const route = await routeDelegation(event.toolName, event.input, { ...context, config: state?.config, parentThinking: ctx.thinkingLevel });
@@ -494,7 +505,7 @@ export default function (pi: ExtensionAPI) {
       sessionFilter = filter;
       pi.appendEntry(FILTER_ENTRY_TYPE, filter ? { filter } : { cleared: true });
       const origin = activeFilter(sessionFilter, savedFilter);
-      return `${filter ? "This session's model filter is set" : "This session's model filter is cleared"}. Filter in force: ${describeOrigin(origin)}. It applies to every \`delegate_task\` and \`subagent\` call in this session, and is not saved to a config file.`;
+      return `${filter ? "This session's model filter is set" : "This session's model filter is cleared"}. Filter in force: ${describeOrigin(origin)}. It applies to every \`delegate_task\`, \`subagent\`, and pi-subagentura call in this session, and is not saved to a config file.`;
     }
     const path = configPath(scope, ctx);
     updateConfigFile(path, { modelFilter: filter });
@@ -590,6 +601,8 @@ function namespaceWithoutProjectLayer(): string {
     return DEFAULT_NAMESPACE;
   }
 }
+
+const DELEGATION_TOOL_NAMES: ReadonlySet<string> = new Set([T3_DELEGATE_TOOL, SUBAGENT_TOOL, ...SUBAGENTURA_SPAWN_TOOLS, SUBAGENTURA_WORKFLOW_TOOL]);
 
 const SESSION_SCOPE_ONLY_FILTER =
   "Only `set_filter` takes `scope: \"session\"`. `set_model` and `set_source` write a config file, so pass `scope: \"user\"` or `scope: \"project\"`.";
