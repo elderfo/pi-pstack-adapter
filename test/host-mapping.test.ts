@@ -140,8 +140,21 @@ test("both delegation backends distinguish pools from panels and keep the active
 
 test("an inherit panel seat runs on the session's own model even when general is configured", () => {
   const row = rowFor("| panel role lines `arena runners`");
-  assert.match(row, /comes from an `inherit` entry: on T3, start it with no `target`; on pi-subagents, pass your own model as `model`, as \[Delegation\]\(#delegation\) says\. It then runs on your own model even when `general` is configured/);
+  assert.match(row, /comes from an `inherit` entry: on T3, start it with no `target`; on pi-subagents, pass `model: "pstack:inherit"`, which the adapter replaces with your own model and thinking level, as \[Delegation\]\(#delegation\) says\. It then runs on your own model even when `general` is configured/);
   assert.match(row, /The `auto` and `inherit-parent` row does not apply to it\./);
+});
+
+test("an inherit panel seat on pi-subagents keeps the parent's thinking level, not only its model", () => {
+  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+    const document = hostMappingDocument("pistack", backend);
+    const row = document.split("\n").find((line) => line.startsWith("| panel role lines `arena runners`")) ?? "";
+    assert.doesNotMatch(document, /passes your own\s+model on pi-subagents/, backend);
+    assert.doesNotMatch(row, /on pi-subagents, pass your own model as `model`/, backend);
+    assert.match(document, /An `inherit` seat omits `target` on T3, passes\n  `model: "pstack:inherit"` on pi-subagents, which the adapter replaces with your own model and\n  thinking level, and passes your own model and thinking level on pi-subagentura\./, backend);
+    assert.match(row, /on pi-subagents, pass `model: "pstack:inherit"`, which the adapter replaces with your own model and thinking level/, backend);
+    const section = document.split(/^### /m).find((part) => part.startsWith("pi-subagents: `subagent`")) ?? "";
+    assert.match(section, /An `inherit` panel seat passes `model: "pstack:inherit"`\. The adapter replaces it with your\n  own `provider\/model:<level>`, so the seat runs at your thinking level rather than\n  pi-subagents' default, even when `general` is configured\./, backend);
+  }
 });
 
 test("the host mapping has a pi-subagentura section: the child reads the agent prompt file, and a read-only rule goes in the brief", () => {

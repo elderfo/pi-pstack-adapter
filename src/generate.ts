@@ -476,8 +476,9 @@ const MODEL_POLICY_SECTION = `Model roles, pools, and the model filter work the 
   on pi-subagents, \`model: "<provider/model>:<level>"\`; on pi-subagentura,
   \`model: "<provider/model>", thinkingLevel: "<level>"\`. For a seat at "backend default", pass
   \`options: {}\` on T3, which clears the inherited thinking, no suffix on pi-subagents, or no
-  \`thinkingLevel\` on pi-subagentura. An \`inherit\` seat omits \`target\` on T3, passes your own
-  model on pi-subagents, and passes your own model and thinking level on pi-subagentura.
+  \`thinkingLevel\` on pi-subagentura. An \`inherit\` seat omits \`target\` on T3, passes
+  \`model: "pstack:inherit"\` on pi-subagents, which the adapter replaces with your own model and
+  thinking level, and passes your own model and thinking level on pi-subagentura.
 - When the \`model filter\` row of the status report names a filter, the adapter blocks any
   \`delegate_task\` or \`subagent\` call in this session whose model the filter excludes, or whose
   model it cannot tell. That covers a call with no model while your own model is excluded, a model
@@ -565,6 +566,10 @@ function subagentSection(namespace: string): string {
   default", so pi-subagents applies its own default.
   An unconfigured role uses the \`general\` role. When \`general\` is unconfigured too, the adapter
   passes your own model and thinking, or omits \`model\` when Pi does not report the model.
+- An \`inherit\` panel seat passes \`model: "pstack:inherit"\`. The adapter replaces it with your
+  own \`provider/model:<level>\`, so the seat runs at your thinking level rather than
+  pi-subagents' default, even when \`general\` is configured. A \`:<level>\` suffix only lowers your
+  level. The adapter omits \`model\` when Pi does not report your model.
 - ${NESTED_DELEGATION_RULE}
 - Background: \`async: true\`.`;
 }
@@ -658,7 +663,7 @@ write no \`Skipped in Pi\` line for it.
 | other \`.cursor/rules/*.mdc\` files, an always-applied rule | Pi reads no rule files. It loads \`AGENTS.md\` or \`CLAUDE.md\` from \`~/.pi/agent/\`, the working directory, and its parent directories into every session, so durable instructions go there. Model roles are the exception, as the row above says. |
 | role lines \`feature, refactoring\`, \`bug-fix\`, \`perf-issue\`, \`hillclimb\`, \`judgment and prose\` | adapter roles \`feature\` or \`refactoring\`, \`bug-fix\`, \`perf-issue\`, \`hillclimb\`, and \`judgment\`. |
 | role line \`swarm workers\`, trivial mechanical edits, and verification | adapter role \`general\`. |
-| panel role lines \`arena runners\`, \`arena cross-judge pool\`, \`interrogate reviewers\` | adapter panel roles \`arena-runners\`, \`arena-cross-judge-pool\`, and \`interrogate-reviewers\`. The \`panel roles\` table of the \`pstack_adapter\` status report lists each panel's seats in order, one per entry, and a seat's thinking is its ceiling, passed by the backend rules in [Delegation](#delegation). A \`model of the agent that starts the panel\` seat comes from an \`inherit\` entry: on T3, start it with no \`target\`; on pi-subagents, pass your own model as \`model\`, as [Delegation](#delegation) says. It then runs on your own model even when \`general\` is configured. On pi-subagentura, pass your own model as \`model\` and your thinking level as \`thinkingLevel\`. The \`auto\` and \`inherit-parent\` row does not apply to it. An unset panel uses \`judgment\`, then \`general\`, and those are also the defaults where the body names its own default list or default pool. Families and vendors go by the model id after the provider prefix, such as \`claude-fable-*\`, \`claude-*\`, \`gemini-*\`, \`gpt-*\`, or \`grok-*\`, not by the provider, because one provider can serve several families. Apply the body's own family and vendor rules to those ids. |
+| panel role lines \`arena runners\`, \`arena cross-judge pool\`, \`interrogate reviewers\` | adapter panel roles \`arena-runners\`, \`arena-cross-judge-pool\`, and \`interrogate-reviewers\`. The \`panel roles\` table of the \`pstack_adapter\` status report lists each panel's seats in order, one per entry, and a seat's thinking is its ceiling, passed by the backend rules in [Delegation](#delegation). A \`model of the agent that starts the panel\` seat comes from an \`inherit\` entry: on T3, start it with no \`target\`; on pi-subagents, pass \`model: "pstack:inherit"\`, which the adapter replaces with your own model and thinking level, as [Delegation](#delegation) says. It then runs on your own model even when \`general\` is configured. On pi-subagentura, pass your own model as \`model\` and your thinking level as \`thinkingLevel\`. The \`auto\` and \`inherit-parent\` row does not apply to it. An unset panel uses \`judgment\`, then \`general\`, and those are also the defaults where the body names its own default list or default pool. Families and vendors go by the model id after the provider prefix, such as \`claude-fable-*\`, \`claude-*\`, \`gemini-*\`, \`gpt-*\`, or \`grok-*\`, not by the provider, because one provider can serve several families. Apply the body's own family and vendor rules to those ids. |
 | a panel whose seats all run on one model, or a claim that a model or model family is unavailable | A panel the status report warns about runs on one model because of the adapter configuration. Say that in your reply, name the panel, and name \`/skill:${namespace}-setup\` as the fix. Do not attribute it to which models exist. A \`model of the agent that starts the panel\` seat is your own model, so a panel whose other seats are all on your model is one-model too. Never claim a model or family is unavailable. A model listing is not proof of absence: \`${T3_CAPABILITIES_TOOL}\` filters by \`search\` and omits models beyond its limit, and the \`pstack_adapter\` tool's \`action: "models"\` shows only the session's scoped models when the user scoped some. Say which models the configuration uses instead. |
 | a delegate no role line names, such as an ad-hoc helper | adapter role \`general\`. |
 | a Custom Mode, "Use as Mode", or Option+Enter / Alt+Enter on \`/poteto-mode\` | \`/${namespace}-mode on\`, which keeps Poteto Mode active for the Pi session until \`/${namespace}-mode off\`. |

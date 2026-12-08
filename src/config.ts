@@ -281,10 +281,13 @@ export function isValidModelSpec(model: string): boolean {
 }
 
 export function isValidRole(role: string): boolean {
-  return ROLE_PATTERN.test(role);
+  return ROLE_PATTERN.test(role) && role !== INHERIT_ENTRY;
 }
 
 export function invalidRoleMessage(role: string): string {
+  if (role === INHERIT_ENTRY) {
+    return `Invalid role name ${safeEcho(role)}. \`${INHERIT_ENTRY}\` is reserved for \`pstack:${INHERIT_ENTRY}\`, which runs a child on the parent session's model and thinking. Pick another role name.`;
+  }
   return `Invalid role name ${safeEcho(role)}. Use lowercase letters, digits, and hyphens, starting with a letter, for example "bug-fix".`;
 }
 

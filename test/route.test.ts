@@ -101,6 +101,30 @@ test("an inheriting role drops the T3 target and gives a subagent child the pare
   assert.equal("model" in unknownParent, false);
 });
 
+test("pstack:inherit runs an inherit panel seat on the parent's model and thinking even when general is configured", async () => {
+  const configured = mergeConfig([layer({ models: { general: "cliproxyapi/kimi-k3:low" } })]);
+  const seat = (model: string, overrides: Partial<RouteContext> = {}) =>
+    rewritten(routeDelegation("subagent", { agent: "delegate", task: "x", model }, context({ config: configured, parentThinking: "xhigh", ...overrides })));
+  assert.equal((await seat("pstack:inherit")).model, "cliproxyapi/claude-opus-5-5:xhigh");
+  assert.equal((await seat("pstack:inherit:medium")).model, "cliproxyapi/claude-opus-5-5:medium", "a suffix lowers the parent's level");
+  assert.equal((await seat("pstack:inherit:max")).model, "cliproxyapi/claude-opus-5-5:xhigh", "never above the parent's level");
+  assert.equal((await seat("pstack:inherit", { parentThinking: undefined })).model, "cliproxyapi/claude-opus-5-5");
+  assert.equal("model" in (await seat("pstack:inherit", { parentModel: undefined })), false);
+
+  const tasks = await rewritten(routeDelegation("subagent", { tasks: [{ agent: "a", task: "x", model: "pstack:inherit" }] }, context({ config: configured, parentThinking: "high" })));
+  assert.deepEqual(tasks.tasks, [{ agent: "a", task: "x", model: "cliproxyapi/claude-opus-5-5:high" }]);
+
+  const onT3 = await rewritten(routeDelegation(T3, t3("pstack:inherit"), context({ config: configured, parentThinking: "xhigh" })));
+  assert.deepEqual(onT3, { task: "do it" }, "on T3 the seat omits `target`");
+  const isolated = await rewritten(routeDelegation("subagent_isolated", { task: "x", model: "pstack:inherit" }, context({ config: configured, parentThinking: "xhigh" })));
+  assert.deepEqual([isolated.model, isolated.thinkingLevel], ["cliproxyapi/claude-opus-5-5", "xhigh"]);
+
+  assert.equal(parseModelRequest("pstack:inherit@cliproxyapi/kimi-k3").kind, "invalid");
+  assert.match(await blocked(routeDelegation("subagent", { agent: "a", task: "x", model: "pstack:inherit" }, context({ config: configured, filter: NO_CLAUDE }))), /parent session's model `cliproxyapi\/claude-opus-5-5` is excluded by the model filter/);
+  assert.match(await blocked(routeDelegation("subagent", { agent: "a", task: "x", model: "pstack:inherit" }, context({ config: undefined }))), /adapter did not start/);
+  assert.throws(() => mergeConfig([layer({ models: { inherit: "cliproxyapi/kimi-k3" } })]), /`inherit` is reserved for `pstack:inherit`/);
+});
+
 test("a requested level only lowers thinking, and an entry without a level keeps the backend default", async () => {
   const target = async (model: string, extra: Record<string, unknown> = {}) => (await rewritten(routeDelegation(T3, t3(model, extra), context()))).target;
   assert.deepEqual(await target("pstack:feature:low"), { providerInstanceId: "pi", model: "cliproxyapi/claude-opus-5-5", options: { thinking: "low" } });

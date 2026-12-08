@@ -1,4 +1,5 @@
 import {
+  INHERIT_ENTRY,
   type AdapterConfig,
   type ModelSpec,
   type ThinkingLevel,
@@ -12,10 +13,11 @@ import {
 import { SUBAGENTURA_INTERACTIVE_TOOL, SUBAGENTURA_SPAWN_TOOLS, SUBAGENT_TOOL, T3_DELEGATE_TOOL, subagenturaCanAddress } from "./delegation.ts";
 import { safeEcho } from "./echo.ts";
 import type { ModelFilter } from "./filter.ts";
-import { resolveRole } from "./pools.ts";
+import { parentProblem, resolveRole } from "./pools.ts";
 import { MODEL_ROLES, PANEL_DEFAULT_ROLES, isPanelRole } from "./registry.ts";
 
 export const ROLE_REFERENCE_PREFIX = "pstack:";
+export const INHERIT_REFERENCE = `${ROLE_REFERENCE_PREFIX}${INHERIT_ENTRY}`;
 
 export type ModelRequest =
   | { readonly kind: "concrete" }
@@ -34,7 +36,10 @@ export function parseModelRequest(value: unknown): ModelRequest {
   const role = at < 0 ? rest : rest.slice(0, at);
   const override = at < 0 ? undefined : rest.slice(at + 1);
   const shape = "Write `pstack:<role>`, optionally followed by `@<provider/model>` and then `:<level>`, for example `pstack:feature` or `pstack:feature@provider/model:high`.";
-  if (!isValidRole(role)) return { kind: "invalid", text, problem: `it names no valid role. ${shape}` };
+  if (role === INHERIT_ENTRY && override !== undefined) {
+    return { kind: "invalid", text, problem: `\`${INHERIT_REFERENCE}\` runs on the parent session's own model, so it takes no \`@\` override. Pass \`${INHERIT_REFERENCE}\`, optionally followed by \`:<level>\`.` };
+  }
+  if (role !== INHERIT_ENTRY && !isValidRole(role)) return { kind: "invalid", text, problem: `it names no valid role. ${shape}` };
   if (override !== undefined && (override === "" || !isValidModelSpec(override) || splitModelSpec(override).thinking !== undefined)) {
     return { kind: "invalid", text, problem: `its override after \`@\` is not one \`provider/model\` id. ${shape}` };
   }
@@ -114,6 +119,10 @@ async function routeReference(reference: RoleReference, where: string, requested
   const block = (problem: string): ChildRoute => ({ kind: "block", reason: blockReason(where, quoted(reference), problem) });
   if (context.config === undefined) {
     return block(`the adapter did not start, so it cannot resolve role \`${role}\`. Run \`pstack_adapter\` with \`action: "status"\` to see why, fix the problem, and reload.`);
+  }
+  if (role === INHERIT_ENTRY) {
+    const problem = parentProblem({ filter: context.filter, parentModel: context.parentModel });
+    return problem ? block(`${problem}. Do not move this seat to another model. Tell the user which seat did not run and why.`) : { kind: "inherit" };
   }
   if (isPanelRole(role)) {
     return block(
