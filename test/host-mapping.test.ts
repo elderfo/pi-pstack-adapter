@@ -145,6 +145,8 @@ test("on T3 the host mapping replaces watch-pr polling, --watch, /loop waits, wa
     assert.match(row, /Start no watcher child: a delegated child never watches, so a child that babysits does its one status pass, reports to its parent, and ends\./);
     assert.match(row, /Do not probe running children, with repeated `mcp__t3-code__task_status` or `t3_thread_read` calls or a timer, down to the leaf lanes or otherwise\./);
     assert.match(row, /A finished child wakes its parent and each owner reports its own children/);
+    assert.match(row, /When `mcp__t3-code__watch_pull_request` cannot watch the PR, such as an Origin PR, report the status pass and end the turn/);
+    assert.match(row, /At most one read of each child's thread per audit the user asked for is not probing\./);
     assert.match(row, /Outside T3 Code, follow the playbook as written; the PR and CI event subscriptions row and the `\/loop` row still hold\. \|$/);
     assert.ok(row.indexOf("--status-only` with") < row.indexOf("watch_pull_request"), "the status pass comes before the subscription");
 
