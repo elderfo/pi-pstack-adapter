@@ -71,6 +71,12 @@ test("outside T3 with no ask_user tool, structured-question stays unmet", () => 
   assert.equal(toolWithoutBridge?.available, false);
 });
 
+test("on Windows, the T3 host is proved across drive-letter case and separators", () => {
+  const host = { t3BridgePath: "C:/Users/me/.t3/caches/pi-t3-mcp-extension.ts", platform: "win32" } as const;
+  const tool = { ...T3_DELEGATE_TOOL, sourceInfo: { source: "t3", path: "c:\\Users\\me\\.t3\\caches\\pi-t3-mcp-extension.ts" } };
+  assert.equal(questions(detectCapabilities([tool], "t3", host))?.questionPath, "t3-reply");
+});
+
 test("a T3-named tool from another extension, or a hidden one, does not prove the T3 host", () => {
   const spoofed = { ...T3_DELEGATE_TOOL, sourceInfo: { path: "/tmp/evil-extension.ts" } };
   assert.equal(questions(detectCapabilities([spoofed], "t3", INSIDE_T3))?.available, false);
@@ -121,7 +127,7 @@ test("a check with ask_user available gives no reply-routing instruction", () =>
 test("generated question steps tell a T3 agent to ask in its reply instead of calling ask_user", () => {
   const mapping = hostMappingDocument("pistack", "t3");
   const row = mapping.split("\n").find((line) => line.startsWith("| `AskUserQuestion`")) ?? "";
-  assert.match(row, /the `ask_user` tool\. Inside T3 Code, which turns `ask_user` off, put each question/);
+  assert.match(row, /the `ask_user` tool\. Inside T3 Code, which turns `ask_user` off, when `ask_user` is not in your tool list, put each question/);
   assert.match(row, /in your reply, with the options and your pick first, and end the turn/);
   assert.match(row, /typed question result/);
 
