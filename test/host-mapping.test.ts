@@ -185,6 +185,10 @@ test("on T3 the host mapping widens transcript reads to the project's per-worktr
     assert.match(row, /Search them with the same `find`, symbolic link, and header rules, and read the rest of a file only when its header `cwd` is the main checkout or a folder directly under the worktrees folder\./, backend);
     assert.match(row, /Compare whole paths, never prefixes, because a `proj-old` project shares the prefix, and compare case-insensitively on Windows\./, backend);
     assert.match(row, /On T3 Code, open no other folder\./, backend);
+    assert.match(row, /accept both the path as written and the path `realpath` prints/, backend);
+    assert.match(row, /\(the default `~\/\.pi\/agent\/sessions\/` when `\$PI_SESSION_FILE` is unset\)/, backend);
+    assert.match(row, /`C:\\Users\\you\\\.t3\\worktrees\\proj` gives `--C--Users-you-\.t3-worktrees-proj-`, and match folder names case-insensitively\./, backend);
+    assert.match(row, /reading the first line of its files is expected, and the header check then rejects them, so read nothing more there\./, backend);
     assert.ok(row.indexOf("never open a symbolic link") < row.indexOf("On T3 Code, where"), "the link and header rules come first");
   }
 });
@@ -196,7 +200,10 @@ test("on T3 the host mapping reads a delegate_task child's transcript from its t
     assert.match(row, /On T3 Code, a `delegate_task` child's transcript is its T3 thread: `delegate_task` returns no session path/, backend);
     assert.match(row, /so never search session folders for a child\./, backend);
     assert.match(row, /Read a finished child's transcript with `mcp__t3-code__t3_thread_read`, passing the child's `childThreadId` as `threadId` and `view: "activity"`/, backend);
-    assert.match(row, /page back with `beforePosition`/, backend);
+    assert.match(row, /page back with `beforePosition`, reading the rest of a cut item with `textOffset`/, backend);
+    assert.match(row, /Paging one finished child's thread counts as the one read of it that the `scripts\/watch-pr\/watch-pr` row allows, and a skill step that audits its children's transcripts is an audit the user asked for/, backend);
+    const watcher = document.split("\n").find((line) => line.startsWith("| `scripts/watch-pr/watch-pr`")) ?? "";
+    assert.match(watcher, /At most one read of each child's thread per audit the user asked for is not probing\./, "the row the transcript rule defers to");
     assert.match(row, /When that tool is not in your tools, the child's transcript is unavailable: \*\*skip\*\* the step that needs it\./, backend);
   }
 });
