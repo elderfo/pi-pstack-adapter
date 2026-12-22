@@ -123,7 +123,12 @@ async function host(includeSubagent: boolean) {
     isProjectTrusted: () => true,
     model: { provider: "cliproxyapi", id: "gpt-6.1-sol" },
     thinkingLevel: "xhigh",
-    modelRegistry: { getAvailable: () => [{ provider: "cliproxyapi", id: "gpt-6.1-sol", reasoning: true }] },
+    modelRegistry: {
+      getAvailable: () => [
+        { provider: "cliproxyapi", id: "gpt-6.1-sol", reasoning: true },
+        { provider: "cliproxyapi", id: "claude-opus-5-5", reasoning: true },
+      ],
+    },
     scopedModels: [],
     sessionManager: { getBranch: () => [] },
   };
@@ -164,6 +169,15 @@ test("inside Orca the extension registers orca_delegate, activates it, and route
   assert.equal(await session.emit("tool_call", { toolName: "orca_delegate", input }), undefined);
   assert.equal(input.model, "cliproxyapi/gpt-6.1-sol");
   assert.equal((input as { effort?: string }).effort, "xhigh");
+
+  await session.call({ action: "set_filter", exclude: ["claude-*"] });
+  const allowed = { task: "run the child", model: "pstack:inherit" };
+  assert.equal(await session.emit("tool_call", { toolName: "orca_delegate", input: allowed }), undefined);
+  assert.equal(allowed.model, "cliproxyapi/gpt-6.1-sol");
+  const blocked = { task: "run the child", model: "cliproxyapi/claude-opus-5-5" };
+  const decision = (await session.emit("tool_call", { toolName: "orca_delegate", input: blocked })) as { block?: boolean; reason?: string };
+  assert.equal(decision.block, true);
+  assert.match(decision.reason ?? "", /excludes/);
 });
 
 test("outside Orca the extension registers no orca_delegate and falls back to pi-subagents", async () => {

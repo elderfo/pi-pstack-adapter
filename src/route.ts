@@ -382,28 +382,22 @@ async function routeOrca(args: Record<string, unknown>, context: RouteContext): 
   if (request.kind === "invalid") return { kind: "block", reason: blockReason(where, quoted(request), request.problem) };
   if (request.kind === "concrete") {
     if (typeof next.model === "string") {
-      const spec = splitModelSpec(next.model.trim());
-      if (spec.thinking !== undefined) {
-        next.model = spec.model;
-        const thinking = effectiveThinking(requested, spec.thinking) ?? spec.thinking;
-        next.effort = thinking;
-        changed = true;
-        if (!orcaCanAddress(spec.model)) {
-          return {
-            kind: "block",
-            reason: blockReason(where, safeEcho(spec.model), "Orca needs an exact `provider/id` Pi model id with a `/`. Pass a model that matches it."),
-          };
-        }
-      } else if (next.model !== next.model.trim()) {
-        next.model = next.model.trim();
-        changed = true;
-      }
-      const modelId = typeof next.model === "string" ? next.model.trim() : "";
+      const trimmed = next.model.trim();
+      const spec = splitModelSpec(trimmed);
+      const modelId = spec.thinking === undefined ? trimmed : spec.model;
       if (modelId !== "" && !orcaCanAddress(modelId)) {
         return {
           kind: "block",
           reason: blockReason(where, safeEcho(modelId), "Orca needs an exact `provider/id` Pi model id with a `/`. Pass `provider/model`, not a bare model id."),
         };
+      }
+      if (spec.thinking !== undefined) {
+        next.model = modelId;
+        next.effort = effectiveThinking(requested, spec.thinking) ?? spec.thinking;
+        changed = true;
+      } else if (next.model !== modelId) {
+        next.model = modelId;
+        changed = true;
       }
     }
     if (requested !== undefined && (next.model === undefined || next.model === null || (typeof next.model === "string" && next.model.trim() === ""))) {
@@ -424,10 +418,7 @@ async function routeOrca(args: Record<string, unknown>, context: RouteContext): 
       delete next.effort;
     } else {
       next.model = context.parentModel;
-      const thinking =
-        context.parentThinking === undefined
-          ? lowest(request.thinking, requested)
-          : lowest(lowest(request.thinking, requested), context.parentThinking);
+      const thinking = lowest(lowest(request.thinking, requested), context.parentThinking);
       if (thinking === undefined) delete next.effort;
       else next.effort = thinking;
     }

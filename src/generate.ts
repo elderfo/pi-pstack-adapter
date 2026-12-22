@@ -551,30 +551,32 @@ export const T3_WORKTREE_HANDOFF_RULE = `Uncommitted edits in worktree children:
   its absolute path. Never use \`/tmp\` for a candidate on T3, including the arena fallback
   \`/tmp/arena-<slug>/candidate-<n>/\`.`;
 
-function t3NestedPermissionRule(namespace: string): string {
-  return `Permission to delegate: T3 Code tells every child to do the work itself and start no
-  agents unless its \`task\` says to, so a child that runs a workflow that delegates needs that
+function nestedPermissionRule(namespace: string, opening: string, allowedLine: string): string {
+  return `Permission to delegate: ${opening}, so a child that runs a workflow that delegates needs that
   permission in its brief. A workflow delegates when the \`check\` report for its skill names a
   delegation tool, such as \`${namespace}-poteto-mode\` with an owner that fans out,
   \`${namespace}-teach\`, which runs \`${namespace}-how\`, \`${namespace}-figure-it-out\`, which runs
   \`${namespace}-architect\` and \`${namespace}-arena\`, or \`${namespace}-poteto-agent\` running
   \`${namespace}-arena\` or \`${namespace}-interrogate\`. For such a child, put this line in its
-  brief, verbatim, with \`<workflow>\` the Pi skill name: "${T3_DELEGATION_ALLOWED_LINE}"
+  brief, verbatim, with \`<workflow>\` the Pi skill name: "${allowedLine}"
   For every other child, put this line in its brief instead: "${T3_DELEGATION_DENIED_LINE}" A
   child that starts agents of its own follows the same rule for each of them.`;
 }
 
+function t3NestedPermissionRule(namespace: string): string {
+  return nestedPermissionRule(
+    namespace,
+    "T3 Code tells every child to do the work itself and start no\n  agents unless its \`task\` says to",
+    T3_DELEGATION_ALLOWED_LINE,
+  );
+}
+
 function orcaNestedPermissionRule(namespace: string): string {
-  return `Permission to delegate: Orca tells every worker to do only its task and start no helper
-  workers unless its \`task\` says to, so a child that runs a workflow that delegates needs that
-  permission in its brief. A workflow delegates when the \`check\` report for its skill names a
-  delegation tool, such as \`${namespace}-poteto-mode\` with an owner that fans out,
-  \`${namespace}-teach\`, which runs \`${namespace}-how\`, \`${namespace}-figure-it-out\`, which runs
-  \`${namespace}-architect\` and \`${namespace}-arena\`, or \`${namespace}-poteto-agent\` running
-  \`${namespace}-arena\` or \`${namespace}-interrogate\`. For such a child, put this line in its
-  brief, verbatim, with \`<workflow>\` the Pi skill name: "${ORCA_DELEGATION_ALLOWED_LINE}"
-  For every other child, put this line in its brief instead: "${T3_DELEGATION_DENIED_LINE}" A
-  child that starts agents of its own follows the same rule for each of them.`;
+  return nestedPermissionRule(
+    namespace,
+    "Orca tells every worker to do only its task and start no helper\n  workers unless its \`task\` says to",
+    ORCA_DELEGATION_ALLOWED_LINE,
+  );
 }
 
 function orcaSection(namespace: string): string {

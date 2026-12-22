@@ -150,8 +150,7 @@ function startProcess(
     ...(options.signal ? { signal: options.signal } : {}),
   };
   if (options.platform === "win32" && isBatchLauncher(command)) {
-    const line = [command, ...args].map(quoteWindowsArg).join(" ");
-    return spawn(line, [], { ...common, shell: true }) as ChildProcessWithoutNullStreams;
+    return spawn(windowsBatchCommandLine(command, args), [], { ...common, shell: true }) as ChildProcessWithoutNullStreams;
   }
   return spawn(command, [...args], common) as ChildProcessWithoutNullStreams;
 }
@@ -160,10 +159,21 @@ function isBatchLauncher(command: string): boolean {
   return !/\.(?:exe|com)$/i.test(command);
 }
 
-function quoteWindowsArg(value: string): string {
-  if (value === "") return '""';
-  if (!/[\s"&|<>^()%!]/.test(value)) return value;
-  return `"${value.replaceAll('"', '\\"')}"`;
+/**
+ * Orca's Windows CLI is a `.cmd` launcher, so it must run through cmd.exe. cmd.exe still expands
+ * `%` and `!` (and quotes end an argument), so refuse values that cannot be passed literally
+ * instead of interpolating them into a shell command line. Other values are quoted when needed.
+ */
+export function windowsBatchCommandLine(command: string, args: readonly string[]): string {
+  const tokens = [command, ...args];
+  for (const token of tokens) {
+    if (/["%!\r\n]/.test(token)) {
+      throw new Error(
+        `Cannot pass ${JSON.stringify(token)} to the Orca CLI Windows batch launcher because cmd.exe would expand it. Set ORCA_CLI_COMMAND to a native executable or remove that character.`,
+      );
+    }
+  }
+  return tokens.map((token) => (token === "" || /[\s&|<>^()]/.test(token) ? `"${token}"` : token)).join(" ");
 }
 
 function describeOrcaFailure(

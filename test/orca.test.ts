@@ -15,7 +15,7 @@ import {
   resolveDelegation,
 } from "../src/delegation.ts";
 import { gateDelegation } from "../src/gate.ts";
-import { formatOrcaStartReceipt, orcaCliCommand, orcaWorkerStartArgs } from "../src/orca.ts";
+import { formatOrcaStartReceipt, orcaCliCommand, orcaWorkerStartArgs, runOrcaDelegate, windowsBatchCommandLine } from "../src/orca.ts";
 import { type RouteContext, type RouteDecision, routeDelegation } from "../src/route.ts";
 
 const ORCA = ORCA_DELEGATE_TOOL;
@@ -80,9 +80,10 @@ function loadout(registered: readonly ToolPresence[], active: string[] = []): To
   };
 }
 
-test("Orca environment markers are detected without mistaking the adapter's own status marker", () => {
+test("Orca environment markers are detected without mistaking the CLI override or adapter status marker", () => {
   assert.equal(inOrcaEnvironment({}), false);
   assert.equal(inOrcaEnvironment({ ORCA_PI_STATUS_OWNED: "1234" }), false);
+  assert.equal(inOrcaEnvironment({ ORCA_CLI_COMMAND: "/opt/orca/bin/orca" }), false);
   for (const key of ORCA_ENV_KEYS) {
     assert.equal(inOrcaEnvironment({ [key]: "set" }), true, key);
   }
@@ -180,6 +181,8 @@ test("the model filter checks orca_delegate's model, blocking missing or inexact
   assert.equal(gateDelegation(ORCA, { task: "x", model: "cliproxyapi/gpt-6.1-sol" }, filter).kind, "allow");
   assert.equal(gateDelegation(ORCA, { task: "x", model: "cliproxyapi/claude-opus-5-5" }, filter).kind, "block");
   assert.equal(gateDelegation(ORCA, { task: "x" }, filter).kind, "block");
+  assert.equal(gateDelegation(ORCA, { task: "x", model: 42 }, filter).kind, "block");
+  assert.equal(gateDelegation(ORCA, { task: "x", model: { id: "provider/model" } }, filter).kind, "block");
   assert.equal(gateDelegation(ORCA, { task: "x", model: "kimi-k3" }, filter).kind, "block");
   const allowedParent = { filter: NO_CLAUDE, parentModel: "cliproxyapi/gpt-6.1-sol", resolveModel };
   assert.match(
@@ -220,6 +223,21 @@ test("Orca CLI resolution and worker-start arguments match Orca's Pi worker inte
     ],
   );
   assert.deepEqual(orcaWorkerStartArgs({ task: "brief", model: "cliproxyapi/kimi-k3" }).slice(6, 8), ["--worktree", "current"]);
+});
+
+test("Windows batch launcher quotes safe values and refuses cmd metacharacters", async () => {
+  assert.equal(
+    windowsBatchCommandLine("C:\\Program Files\\Orca\\orca.cmd", ["orchestration", "--worktree", "my worktree"]),
+    '"C:\\Program Files\\Orca\\orca.cmd" orchestration --worktree "my worktree"',
+  );
+  assert.throws(() => windowsBatchCommandLine("orca.cmd", ["--name", "bad%PATH%"]), /cmd\.exe would expand/);
+  await assert.rejects(
+    runOrcaDelegate(
+      { task: "x", model: "cliproxyapi/kimi-k3", name: "bad%PATH%" },
+      { cwd: "/tmp", env: { ORCA_PANE_KEY: "pane:token", ORCA_CLI_COMMAND: "orca.cmd" }, platform: "win32" },
+    ),
+    /cmd\.exe would expand/,
+  );
 });
 
 test("the Orca receipt keeps the dispatch identity and reports warnings for the next turn", () => {

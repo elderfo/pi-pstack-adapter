@@ -98,12 +98,12 @@ export function unregisteredAgentDiagnostics(
 ): Diagnostic[] {
   return unregistered.map((agent) => {
     const promptPath = join(promptsDir, `${agent.generatedName}.md`);
-    if (backend === "t3" || backend === "orca" || backend === "subagentura") {
-      const children = backend === "t3" ? "T3 Code children" : backend === "orca" ? "Orca workers" : "pi-subagentura children";
+    if (backend !== undefined && backend !== "pi-subagents") {
+      const active = DELEGATION_BACKENDS[backend];
       return {
         level: "info",
         resource: `agent:${agent.upstreamName}`,
-        message: `\`${agent.generatedName}\` is not a named agent here. ${children} run it by reading ${promptPath} as their system prompt.`,
+        message: `\`${agent.generatedName}\` is not a named agent here. ${active.label} children run it by reading ${promptPath} as their system prompt.`,
       };
     }
     return {

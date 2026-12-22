@@ -46,23 +46,17 @@ export function gateDelegation(toolName: string, input: unknown, context: GateCo
 
 function gateOrca(args: Record<string, unknown>, context: GateContext): GateDecision {
   const filter = context.filter as ModelFilter;
-  const scoped = { ...context, filter };
-  if (args.model === undefined || args.model === null || (typeof args.model === "string" && args.model.trim() === "")) {
+  if (typeof args.model !== "string" || args.model.trim() === "") {
     return block(
       "`orca_delegate` names no model, so its Orca worker starts on Pi's own configured model, which the adapter cannot check. Pass an allowed `model`.",
       filter,
     );
   }
-  const requested = splitModelSpec((args.model as string).trim()).model;
-  if (!orcaCanAddress(requested)) {
-    return block(
-      `\`orca_delegate\` asks for ${safeEcho(args.model as string)}; Orca needs an exact \`provider/id\` Pi model id with a \`/\`.`,
-      filter,
-    );
+  const model = args.model.trim();
+  if (!orcaCanAddress(splitModelSpec(model).model)) {
+    return block(`\`orca_delegate\` asks for ${safeEcho(model)}; Orca needs an exact \`provider/id\` Pi model id with a \`/\`.`, filter);
   }
-  const decision = checkModel(args.model, "`orca_delegate`", scoped);
-  if (decision.kind === "block") return decision;
-  return ALLOW;
+  return checkModel(model, "`orca_delegate`", { ...context, filter });
 }
 
 function gateSubagentura(toolName: string, args: Record<string, unknown>, context: GateContext): GateDecision {

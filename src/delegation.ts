@@ -16,7 +16,6 @@ export const ORCA_ENV_KEYS = [
   "ORCA_AGENT_LAUNCH_TOKEN",
   "ORCA_AGENT_LAUNCH",
   "ORCA_AGENT_HOOK_ENDPOINT",
-  "ORCA_CLI_COMMAND",
 ] as const;
 
 export function inOrcaEnvironment(env: NodeJS.ProcessEnv = process.env): boolean {

@@ -614,8 +614,8 @@ tools the model may call, and forbids any companion it could not trace to T3 Cod
 ### Orca
 
 The adapter registers `orca_delegate` only when it sees an Orca environment marker, such as
-`ORCA_PANE_KEY`, `ORCA_AGENT_PANE`, `ORCA_TERMINAL_HANDLE`, `ORCA_AGENT_SESSION_ID`,
-`ORCA_STRUCTURED_SESSION`, or `ORCA_CLI_COMMAND`. Outside Orca the tool is absent and resolution
+`ORCA_PANE_KEY`, `ORCA_AGENT_PANE`, `ORCA_TERMINAL_HANDLE`, `ORCA_AGENT_SESSION_ID`, or
+`ORCA_STRUCTURED_SESSION`. Outside Orca the tool is absent and resolution
 falls back to the next provider. The tool accepts `task`, `model`, `effort`, `worktree`, `name`,
 and `taskTitle`. A `pstack:<role>` model reference becomes the role's provider/model id in
 `model` and its thinking level in `effort`; a concrete id with a `:level` suffix is split the same
