@@ -173,11 +173,12 @@ The adapter regenerates its wrappers on the next Pi start. Tell the user to rest
 
 ## Delegation order
 
-Delegating workflows try T3 Code's `delegate_task` first, then pi-subagents' `subagent`. A user
-who wants `subagent` first sets `"delegation": "pi-subagents"` in the adapter config file, or
-`PISTACK_DELEGATION=pi-subagents`. The adapter tool has no action for this. Tell the user which
-file to edit: the `config layers` row of the status report lists them. The change takes effect
-on the next Pi start.
+Delegating workflows try T3 Code's `delegate_task` first, then Orca's `orca_delegate` inside an
+Orca-managed session, then pi-subagents' `subagent`, then pi-subagentura's `subagent_isolated`.
+A user who wants another provider first sets `"delegation"` in the adapter config file to
+`"orca"`, `"pi-subagents"`, or `"subagentura"`, or sets `PISTACK_DELEGATION` to the same value.
+The adapter tool has no action for this. Tell the user which file to edit: the `config layers`
+row of the status report lists them. The change takes effect on the next Pi start.
 
 ## Finish
 

@@ -88,7 +88,7 @@ test("the status report on T3 warns with the role or seat and the levels its mod
 });
 
 test("the status report warns about thinking levels only when T3 is the delegation backend", () => {
-  for (const backend of ["pi-subagents", "subagentura", undefined] as const) {
+  for (const backend of ["orca", "pi-subagents", "subagentura", undefined] as const) {
     assert.doesNotMatch(statusReport(backend), /T3 Code's `pi` provider takes/, String(backend));
   }
   assert.equal(t3ThinkingWarnings(config, [delegation("t3")], undefined), undefined, "no lookup, no warning");

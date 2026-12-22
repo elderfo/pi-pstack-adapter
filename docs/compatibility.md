@@ -586,7 +586,7 @@ pi-subagents knows each agent only by its Pi name. Upstream bodies name agents b
 agent to that agent's Pi name before the call runs. Registry notes and `check` output name agents
 by their Pi name only.
 
-T3 Code's `delegate_task` and pi-subagentura's `subagent_isolated` have no named agents. Generation writes each agent's prompt to
+T3 Code's `delegate_task`, Orca's `orca_delegate`, and pi-subagentura's `subagent_isolated` have no named agents. Generation writes each agent's prompt to
 `adapter/agents/<pi-name>.md`, with skill paths relative to that file. The parent begins the
 child's task by telling it to read that file as its system prompt.
 
@@ -595,19 +595,53 @@ extension handles that event, the status report says the agents did not register
 
 ## Delegation providers
 
-The `delegation` capability is satisfied by T3 Code's `mcp__t3-code__delegate_task`, by
-`pi-subagents`' `subagent`, or by pi-subagentura's `subagent_isolated`, in the order the
-`delegation` setting gives: T3, then pi-subagents, then pi-subagentura by default, and the
-setting's backend first when it names one (`"t3"`, `"pi-subagents"`, or `"subagentura"`, also
-through `PISTACK_DELEGATION`).
+The `delegation` capability is satisfied by T3 Code's `mcp__t3-code__delegate_task`, by Orca's
+`orca_delegate` inside an Orca-managed session, by `pi-subagents`' `subagent`, or by
+pi-subagentura's `subagent_isolated`, in the order the `delegation` setting gives: T3, then Orca,
+then pi-subagents, then pi-subagentura by default, and the setting's backend first when it names
+one (`"t3"`, `"orca"`, `"pi-subagents"`, or `"subagentura"`, also through `PISTACK_DELEGATION`).
 A hidden registration does not count. A T3 tool counts only when the extension at
 `T3_PI_MCP_EXTENSION_PATH`, the bridge T3 Code launches, registered it, and only when it accepts
-`task`, `target`, and `mode`. Status and activation share that resolution, so the report always
-names the backend a workflow gets. The adapter activates only that backend. For T3 it also
-activates `task_status` and `orchestrator_capabilities` when the bridge registered them.
+`task`, `target`, and `mode`. Orca's tool counts only when the adapter itself registered it in an
+Orca-managed environment, which it detects from Orca's identity, hook, terminal, or CLI
+variables. Status and activation share that resolution, so the report always names the backend a
+workflow gets. The adapter activates only that backend. For T3 it also activates `task_status` and
+`orchestrator_capabilities` when the bridge registered them. Orca has no companion tools.
 A delegating wrapper tells the model to read the tool from `/pistack-check` and to use no other,
 so a rejected tool that is still in the session is not used. The check also names the companion
 tools the model may call, and forbids any companion it could not trace to T3 Code.
+
+### Orca
+
+The adapter registers `orca_delegate` only when it sees an Orca environment marker, such as
+`ORCA_PANE_KEY`, `ORCA_AGENT_PANE`, `ORCA_TERMINAL_HANDLE`, `ORCA_AGENT_SESSION_ID`,
+`ORCA_STRUCTURED_SESSION`, or `ORCA_CLI_COMMAND`. Outside Orca the tool is absent and resolution
+falls back to the next provider. The tool accepts `task`, `model`, `effort`, `worktree`, `name`,
+and `taskTitle`. A `pstack:<role>` model reference becomes the role's provider/model id in
+`model` and its thinking level in `effort`; a concrete id with a `:level` suffix is split the same
+way. Orca needs an exact `provider/id` model id, so the adapter blocks a bare id, an effort
+without a model, and an inexact id under a model filter.
+`orca_delegate` runs `orca orchestration worker-start --environment local --agent pi --worktree
+current --spec-file - --json`, writes the brief to stdin, and returns Orca's start receipt. Orca
+runs the Pi worker in the background and wakes the parent when it reports. The CLI comes from
+`ORCA_CLI_COMMAND`, then `orca-dev` when `ORCA_DEV_REPO_ROOT` is set, then `orca`. Orca tells a
+worker to start no helper workers unless its task asks, so the host mapping gives an Orca brief
+the same permission rule as T3.
+On 2026-12-22 an E2E run on Linux host `tyr` with Orca 1.4.317 and Pi 1.10.0 proved it end to
+end. A supervised Pi worker on the nixos worktree (`task_9a82ef49e827`, terminal
+`term_d61ec324-11c3-4463-8f8b-5450e1d05092`) applied the generated `pistack-poteto-mode` skill,
+called `pstack_adapter check pistack-poteto-mode`, which selected `orca_delegate`, and delegated
+once with `model: "pstack:general"`. `orca_delegate` started child worker `task_b99b35b89831`
+(`dispatch ctx_1a33907fb4c2`, depth 2, `creator_dispatch_id` the parent dispatch, model
+`opencode-go/deepseek-v4.1-flash` at `high`) and returned its start receipt. Both workers
+reported Orca-managed Linux environments with `ORCA_PANE_KEY` and `ORCA_CLI_COMMAND` set; the
+child's `ORCA_TERMINAL_HANDLE` matched the receipt's `terminal`, and both `worker_done` reports
+succeeded with no files modified. Orca's dispatched-worker preamble precedes a worker's task
+text, so the run had the worker read the generated `pistack-poteto-mode` `SKILL.md` and
+`worker.md` directly rather than expand a `/skill:` command. Unit and integration tests cover
+environment detection, registration, activation, fallback to pi-subagents, role routing,
+model-filter blocking, CLI arguments, stdin handoff, and receipt and failure parsing with a fake
+CLI.
 
 An agent prompt file wraps the upstream body in the same markers as a skill wrapper, with host
 precedence before and after it. The closing note says that everything after the opening notes is
@@ -627,7 +661,7 @@ this through the real `tool_call` handler. On T3, `how` and `swarm` ran end to e
 `pstack:general`, and on pi-subagentura `how` did, as the sections below say. No pool override,
 panel through a role reference, or pi-subagents run has been exercised end to end.
 
-Unit tests cover detection, activation order, and the generated instructions for both providers.
+Unit tests cover detection, activation order, and the generated instructions for each provider.
 When T3 support arrived no tier changed. The first delegating runs through `delegate_task`, in
 the [T3 Code](#t3-code) section, raised `how` to `adapted`.
 

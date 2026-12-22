@@ -103,13 +103,19 @@ skill.
 
 ## Set up workflows that delegate or ask questions
 
-Some workflows hand work to subagents or ask you multiple-choice questions. Three providers can
+Some workflows hand work to subagents or ask you multiple-choice questions. Four providers can
 run the subagents:
 
 - **T3 Code.** When Pi runs inside [T3 Code](https://github.com/pingdotgg/t3code), workflows
   delegate through T3's `delegate_task` tool. Each child appears in T3, can run on any provider
   and model T3 offers, and can work in its own worktree. You install nothing extra.
-- **pi-subagents.** Outside T3 Code, install `pi-subagents`. The pstack agents appear as
+- **Orca.** When Pi runs inside an Orca-managed terminal, chat, or worker, the adapter adds an
+  `orca_delegate` tool. Workflows start supervised Orca workers with `--agent pi` and pass the
+  role's model and effort. Workers start in the current Orca worktree by default, and Orca wakes
+  the parent when they report back. Orca has no named agents, so a child reads the pstack agent's
+  prompt file. Outside an Orca-managed session the tool is not registered and the adapter falls
+  back to the next provider.
+- **pi-subagents.** Outside Orca and T3 Code, install `pi-subagents`. The pstack agents appear as
   `pistack-comment-sicko` and `pistack-poteto-agent`.
 - **pi-subagentura.** If you already use
   [pi-subagentura](https://www.npmjs.com/package/pi-subagentura), workflows delegate through its
@@ -125,9 +131,9 @@ pi install npm:pi-subagents
 pi install npm:pi-ask-user
 ```
 
-When several providers are available, the adapter uses T3 Code, then `pi-subagents`, then
-`pi-subagentura`. To prefer another one, set `"delegation"` in the adapter config to
-`"pi-subagents"` or `"subagentura"`, or set `PISTACK_DELEGATION` to the same value.
+When several providers are available, the adapter uses T3 Code, then Orca, then `pi-subagents`,
+then `pi-subagentura`. To prefer another one, set `"delegation"` in the adapter config to `"orca"`,
+`"pi-subagents"`, or `"subagentura"`, or set `PISTACK_DELEGATION` to the same value.
 Restart Pi or run `/reload` after changing it. `/pistack-status` shows the order and the
 provider the session uses.
 
@@ -135,7 +141,8 @@ When a delegating workflow starts, the adapter turns on that provider's tool, ev
 it off in the tool selector. While Poteto Mode is on, it turns the tool on for every prompt.
 
 The adapter uses T3's tools only when T3 Code itself provides them. It ignores a tool with the
-same name from another extension or MCP server. Likewise, it uses pi-subagentura's
+same name from another extension or MCP server. It uses `orca_delegate` only inside an Orca
+environment, with Orca's own identity variables set. Likewise, it uses pi-subagentura's
 `get_subagent_status` and `get_subagent_result` only when the extension file that registered
 `subagent_isolated` registered them too.
 
@@ -257,14 +264,16 @@ blocks a role with no allowed entry, and does not move its work to `general` or 
 model. It blocks a role that inherits when the filter excludes your session's model. It blocks a
 panel seat on an excluded model, and the other seats still run.
 
-The adapter checks every `delegate_task` and `subagent` call in the session, and every call to
-pi-subagentura's `subagent_isolated`, `subagent_with_context`, and `subagent_interactive`, not
-only the calls pstack workflows make. It blocks a call that would run on an excluded model, and a call it
-cannot check, such as:
+The adapter checks every `delegate_task`, `orca_delegate`, and `subagent` call in the session,
+and every call to pi-subagentura's `subagent_isolated`, `subagent_with_context`, and
+`subagent_interactive`, not only the calls pstack workflows make. It blocks a call that would run
+on an excluded model, and a call it cannot check, such as:
 
 - a call with no model while the filter excludes your session's model
 - a model Pi does not know
 - a T3 provider other than Pi, or a T3 target that names an environment
+- an `orca_delegate` call without a model, or with a model id Orca cannot address as
+  `provider/model`
 - a `subagent` child without a model, or a `subagent` workflow script
 - pi-subagentura's `workflow` tool, whose script picks its own models, and a pi-subagentura
   model that is not an exact `provider/model` id
@@ -338,7 +347,7 @@ the source through it.
 | `PISTACK_ALLOW_BOOTSTRAP` | Allows a noninteractive first download. |
 | `PISTACK_CACHE_DIR` | Changes the cache directory. |
 | `PISTACK_MODELS` | Assigns models as comma-separated `role=provider/model[:thinking]` pairs. A pool separates its entries with `\|`. A panel role takes its entries separated by spaces. |
-| `PISTACK_DELEGATION` | Sets the delegation provider to try first: `t3` (default) or `pi-subagents`. The config file key is `delegation`. |
+| `PISTACK_DELEGATION` | Sets the delegation provider to try first: `t3` (default), `orca`, `pi-subagents`, or `subagentura`. The config file key is `delegation`. |
 
 ## Security and trust
 

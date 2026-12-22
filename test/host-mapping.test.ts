@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { HOST_PRECEDENCE, CLOSING_PRECEDENCE, T3_DELEGATION_ALLOWED_LINE, T3_DELEGATION_DENIED_LINE, T3_WORKTREE_HANDOFF_RULE, hostMappingDocument, wrapper } from "../src/generate.ts";
+import { HOST_PRECEDENCE, CLOSING_PRECEDENCE, ORCA_DELEGATION_ALLOWED_LINE, T3_DELEGATION_ALLOWED_LINE, T3_DELEGATION_DENIED_LINE, T3_WORKTREE_HANDOFF_RULE, hostMappingDocument, wrapper } from "../src/generate.ts";
 import { entryFor } from "../src/registry.ts";
 
 const mapping = hostMappingDocument("pistack", "t3");
@@ -42,31 +42,40 @@ test("the host mapping treats Bugbot comments as review threads and skips only C
   assert.match(rowFor("| Cursor cloud agents"), /runs locally.*\*\*Skip\*\* a step that needs the cloud agent itself/);
 });
 
-test("the T3 section tells a parent to allow delegate_task in the brief of a delegating workflow, and to forbid it otherwise", () => {
-  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+test("the T3 and Orca sections tell a parent to allow their delegation tool in a delegating workflow's brief, and to forbid it otherwise", () => {
+  for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
-    const section = document.split(/^### /m).find((part) => part.startsWith("T3 Code: `mcp__t3-code__delegate_task`")) ?? "";
-    assert.ok(section !== "", backend);
-    const rules = section.split("\n- ").filter((bullet) => bullet.startsWith("Permission to delegate:"));
-    assert.equal(rules.length, 1, `one permission rule for ${backend}`);
-    const rule = (rules[0] ?? "").replace(/\s+/g, " ");
-    assert.match(rule, /T3 Code tells every child to do the work itself and start no agents unless its `task` says to/, backend);
-    assert.match(rule, /A workflow delegates when the `check` report for its skill names a delegation tool/, backend);
-    for (const skill of ["poteto-mode", "teach", "how", "figure-it-out", "architect", "arena", "poteto-agent", "interrogate"]) {
-      assert.ok(rule.includes(`\`pistack-${skill}\``), `${backend} names pistack-${skill}`);
+    for (const [heading, tool, allowedLine] of [
+      ["T3 Code: `mcp__t3-code__delegate_task`", "delegate_task", T3_DELEGATION_ALLOWED_LINE],
+      ["Orca: `orca_delegate`", "orca_delegate", ORCA_DELEGATION_ALLOWED_LINE],
+    ] as const) {
+      const section = document.split(/^### /m).find((part) => part.startsWith(heading)) ?? "";
+      assert.ok(section !== "", `${backend}: ${heading}`);
+      const rules = section.split("\n- ").filter((bullet) => bullet.startsWith("Permission to delegate:"));
+      assert.equal(rules.length, 1, `one permission rule for ${heading} in ${backend}`);
+      const rule = (rules[0] ?? "").replace(/\s+/g, " ");
+      assert.match(rule, /A workflow delegates when the `check` report for its skill names a delegation tool/, backend);
+      for (const skill of ["poteto-mode", "teach", "how", "figure-it-out", "architect", "arena", "poteto-agent", "interrogate"]) {
+        assert.ok(rule.includes(`\`pistack-${skill}\``), `${backend} ${heading} names pistack-${skill}`);
+      }
+      assert.ok(rule.includes(`put this line in its brief, verbatim, with \`<workflow>\` the Pi skill name: "${allowedLine}"`), `${backend} ${heading}`);
+      assert.ok(rule.includes(`For every other child, put this line in its brief instead: "${T3_DELEGATION_DENIED_LINE}"`), `${backend} ${heading}`);
+      assert.match(rule, /A child that starts agents of its own follows the same rule for each of them\.$/, `${backend} ${heading}`);
+      assert.ok(section.indexOf("Permission to delegate:") > section.indexOf("Nested delegation:"), "it follows the nested-delegation rule");
     }
-    assert.ok(rule.includes(`put this line in its brief, verbatim, with \`<workflow>\` the Pi skill name: "${T3_DELEGATION_ALLOWED_LINE}"`), backend);
-    assert.ok(rule.includes(`For every other child, put this line in its brief instead: "${T3_DELEGATION_DENIED_LINE}"`), backend);
-    assert.match(rule, /A child that starts agents of its own follows the same rule for each of them\.$/, backend);
-    assert.ok(section.indexOf("Permission to delegate:") > section.indexOf("Nested delegation:"), "it follows the nested-delegation rule");
-    assert.equal(document.split("Permission to delegate:").length, 2, `only the T3 section carries it in ${backend}`);
+    const t3Section = document.split(/^### /m).find((part) => part.startsWith("T3 Code: `mcp__t3-code__delegate_task`")) ?? "";
+    assert.match(t3Section.replace(/\s+/g, " "), /T3 Code tells every child to do the work itself and start no agents unless its `task` says to/);
+    const orcaSection = document.split(/^### /m).find((part) => part.startsWith("Orca: `orca_delegate`")) ?? "";
+    assert.match(orcaSection.replace(/\s+/g, " "), /Orca tells every worker to do only its task and start no helper workers unless its `task` says to/);
+    assert.equal(document.split("Permission to delegate:").length, 3, `only the T3 and Orca sections carry it in ${backend}`);
   }
   assert.match(T3_DELEGATION_ALLOWED_LINE, /^You may start agents with `delegate_task` for <workflow>.*Start no agents for anything else\.$/);
+  assert.match(ORCA_DELEGATION_ALLOWED_LINE, /^You may start agents with `orca_delegate` for <workflow>.*Start no agents for anything else\.$/);
   assert.equal(T3_DELEGATION_DENIED_LINE, "Do the work yourself, and start no agents.");
 });
 
 test("the T3 section hands uncommitted edits to worktree children as a .work/ patch and bans /tmp candidate paths", () => {
-  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
     const section = document.split(/^### /m).find((part) => part.startsWith("T3 Code: `mcp__t3-code__delegate_task`")) ?? "";
     const rules = section.split("\n- ").filter((bullet) => bullet.startsWith("Uncommitted edits in worktree children:"));
@@ -86,7 +95,7 @@ test("the T3 section hands uncommitted edits to worktree children as a .work/ pa
 });
 
 test("the host mapping defers T3 GitHub writes to host instructions and gh, and keeps pull_request_read", () => {
-  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
     const rows = document.split("\n").filter((line) => line.startsWith("| a built-in PR tool |"));
     assert.equal(rows.length, 1, `one built-in PR tool row for ${backend}`);
@@ -103,7 +112,7 @@ test("the host mapping defers T3 GitHub writes to host instructions and gh, and 
 });
 
 test("the host mapping sends /tmp scratch paths and mktemp to a git-ignored .work/ folder", () => {
-  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
     const rows = document.split("\n").filter((line) => line.startsWith("| a scratch path under `/tmp`"));
     assert.equal(rows.length, 1, `one /tmp row for ${backend}`);
@@ -119,7 +128,7 @@ test("the host mapping sends /tmp scratch paths and mktemp to a git-ignored .wor
 });
 
 test("the host mapping protects T3 thread worktrees from worktree cleanup and reports them separately", () => {
-  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
     const rows = document.split("\n").filter((line) => line.startsWith("| removing worktrees,"));
     assert.equal(rows.length, 1, `one worktree cleanup row for ${backend}`);
@@ -135,7 +144,7 @@ test("the host mapping protects T3 thread worktrees from worktree cleanup and re
 });
 
 test("PR event subscriptions depend on host tools, not the delegation backend", () => {
-  for (const backend of ["t3", "pi-subagents"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents"] as const) {
     const document = hostMappingDocument("pistack", backend);
     const row = document.split("\n").find((line) => line.startsWith("| PR and CI event subscriptions |")) ?? "";
     assert.match(row, /Pi standalone has no PR or CI event subscriptions/);
@@ -150,7 +159,7 @@ test("PR event subscriptions depend on host tools, not the delegation backend", 
 });
 
 test("on T3 the host mapping replaces watch-pr polling, --watch, /loop waits, watcher subagents, and child probing with one status pass and watch_pull_request", () => {
-  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
     const rows = document.split("\n").filter((line) => line.startsWith("| `scripts/watch-pr/watch-pr`"));
     assert.equal(rows.length, 1, `one watcher row for ${backend}`);
@@ -192,7 +201,7 @@ test("the host mapping reads only this workspace's Pi sessions as transcripts", 
 });
 
 test("on T3 the host mapping widens transcript reads to the project's per-worktree session folders, still checking each header cwd", () => {
-  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
     const rows = document.split("\n").filter((line) => line.startsWith("| `~/.cursor/projects/<slug>/agent-transcripts/`"));
     assert.equal(rows.length, 1, `one transcript row for ${backend}`);
@@ -214,7 +223,7 @@ test("on T3 the host mapping widens transcript reads to the project's per-worktr
 });
 
 test("on T3 the host mapping reads a delegate_task child's transcript from its thread with t3_thread_read activity", () => {
-  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
     const row = document.split("\n").find((line) => line.startsWith("| `~/.cursor/projects/<slug>/agent-transcripts/`")) ?? "";
     assert.match(row, /On T3 Code, a `delegate_task` child's transcript is its T3 thread: `delegate_task` returns no session path/, backend);
@@ -276,7 +285,7 @@ test("a single-model panel is reported as configuration, and no family is called
 });
 
 test("both delegation backends distinguish pools from panels and keep the active session filter", () => {
-  for (const backend of ["t3", "pi-subagents"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents"] as const) {
     const document = hostMappingDocument("pistack", backend);
     assert.match(document, /For every pstack delegation, pass `pstack:<role>` as the model, in\s+the `model` field and never in `agent`/);
     assert.match(document, /The\n  adapter picks the first one the model filter allows, with that entry's thinking/);
@@ -299,7 +308,7 @@ test("an inherit panel seat runs on the session's own model even when general is
 });
 
 test("an inherit panel seat on pi-subagents keeps the parent's thinking level, not only its model", () => {
-  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
     const row = document.split("\n").find((line) => line.startsWith("| panel role lines `arena runners`")) ?? "";
     assert.doesNotMatch(document, /passes your own\s+model on pi-subagents/, backend);
@@ -312,7 +321,7 @@ test("an inherit panel seat on pi-subagents keeps the parent's thinking level, n
 });
 
 test("the host mapping has a pi-subagentura section: the child reads the agent prompt file, and a read-only rule goes in the brief", () => {
-  for (const backend of ["t3", "pi-subagents", "subagentura"] as const) {
+  for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
     const section = document.split(/^### /m).find((part) => part.startsWith("pi-subagentura: `subagent_isolated`")) ?? "";
     assert.ok(section !== "", backend);
@@ -325,7 +334,7 @@ test("the host mapping has a pi-subagentura section: the child reads the agent p
     assert.match(section, /every agent that delegates, a child included, gives each new child an\s+explicit role/, backend);
   }
   const preferred = hostMappingDocument("pistack", "subagentura");
-  assert.match(preferred, /first usable tool in the configured order, `subagent_isolated`, then `mcp__t3-code__delegate_task`, then `subagent`\./);
+  assert.match(preferred, /first usable tool in the configured order, `subagent_isolated`, then `mcp__t3-code__delegate_task`, then `orca_delegate`, then `subagent`\./);
   assert.ok(preferred.indexOf("### pi-subagentura") < preferred.indexOf("### T3 Code"));
   assert.ok(hostMappingDocument("pistack", "t3").indexOf("### pi-subagents") < hostMappingDocument("pistack", "t3").indexOf("### pi-subagentura"));
 });

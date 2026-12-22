@@ -21,7 +21,7 @@ export type SupportTier =
 
 export type CapabilityId = "delegation" | "structured-question";
 
-export type DelegationProvider = "t3" | "pi-subagents" | "subagentura";
+export type DelegationProvider = "t3" | "orca" | "pi-subagents" | "subagentura";
 
 export type QuestionPath = "ask_user" | "t3-reply";
 

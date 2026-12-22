@@ -84,7 +84,7 @@ export const TIER_ORDER: readonly SupportTier[] = [
 ];
 
 export const CAPABILITY_LABELS: Readonly<Record<CapabilityId, string>> = {
-  delegation: "parallel background child agents with model selection, through T3 Code's delegate_task, pi-subagents, or pi-subagentura",
+  delegation: "parallel background child agents with model selection, through T3 Code's delegate_task, Orca's orca_delegate, pi-subagents, or pi-subagentura",
   "structured-question": "structured multiple-choice questions to the user",
 };
 

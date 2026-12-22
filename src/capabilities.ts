@@ -24,7 +24,7 @@ interface CapabilityProbe {
 }
 
 const DELEGATION_RECOMMENDATION =
-  "Run Pi inside T3 Code, whose `delegate_task` tool starts child agents, or install a delegation provider with background agents and model selection, for example `pi install npm:pi-subagents` or `pi install npm:pi-subagentura`.";
+  "Run Pi inside T3 Code or an Orca-managed session, whose tools start child agents, or install a delegation provider with background agents and model selection, for example `pi install npm:pi-subagents` or `pi install npm:pi-subagentura`.";
 
 const QUESTION_PROBE: CapabilityProbe = {
   id: "structured-question",
@@ -70,7 +70,10 @@ function detectDelegation(
   return {
     id: "delegation",
     available: true,
-    provider: resolution.backend.id === "t3" ? resolution.backend.label : resolution.tool.sourceInfo?.source ?? resolution.backend.label,
+    provider:
+      resolution.backend.id === "t3" || resolution.backend.id === "orca"
+        ? resolution.backend.label
+        : resolution.tool.sourceInfo?.source ?? resolution.backend.label,
     backend: resolution.backend.id,
     tools: [resolution.backend.tool, ...resolution.companions],
     recommendation: DELEGATION_RECOMMENDATION,

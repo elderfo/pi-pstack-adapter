@@ -126,8 +126,9 @@ test("with pi-subagentura as the backend, an agent is reached through its prompt
 test("a delegating wrapper lists pi-subagentura in the configured order", () => {
   const defaultOrder = delegationNote("t3", "pistack-arena");
   const t3 = defaultOrder.indexOf("1. T3 Code's");
-  const subagents = defaultOrder.indexOf("2. pi-subagents' `subagent`");
-  const subagentura = defaultOrder.indexOf("3. pi-subagentura's `subagent_isolated`. It has no named agents, so follow the pi-subagentura rules in the host mapping's Delegation section.");
-  assert.ok(t3 >= 0 && subagents > t3 && subagentura > subagents, defaultOrder);
-  assert.match(delegationNote("subagentura", "pistack-arena"), /1\. pi-subagentura's `subagent_isolated`.*\n2\. T3 Code's.*\n3\. pi-subagents'/);
+  const orca = defaultOrder.indexOf("2. Orca's `orca_delegate`");
+  const subagents = defaultOrder.indexOf("3. pi-subagents' `subagent`");
+  const subagentura = defaultOrder.indexOf("4. pi-subagentura's `subagent_isolated`. It has no named agents, so follow the pi-subagentura rules in the host mapping's Delegation section.");
+  assert.ok(t3 >= 0 && orca > t3 && subagents > orca && subagentura > subagents, defaultOrder);
+  assert.match(delegationNote("subagentura", "pistack-arena"), /1\. pi-subagentura's `subagent_isolated`.*\n2\. T3 Code's.*\n3\. Orca's `orca_delegate`.*\n4\. pi-subagents'/);
 });
