@@ -15,7 +15,8 @@ import {
   resolveDelegation,
 } from "../src/delegation.ts";
 import { gateDelegation } from "../src/gate.ts";
-import { formatOrcaStartReceipt, orcaCliCommand, orcaWorkerStartArgs, runOrcaDelegate, windowsBatchCommandLine } from "../src/orca.ts";
+import { hostMappingDocument } from "../src/generate.ts";
+import { formatOrcaStartReceipt, orcaCliCommand, orcaWorkerStartArgs, orcaWorktreeSelector, runOrcaDelegate, windowsBatchCommandLine } from "../src/orca.ts";
 import { type RouteContext, type RouteDecision, routeDelegation } from "../src/route.ts";
 
 const ORCA = ORCA_DELEGATE_TOOL;
@@ -222,7 +223,17 @@ test("Orca CLI resolution and worker-start arguments match Orca's Pi worker inte
       "Candidate",
     ],
   );
-  assert.deepEqual(orcaWorkerStartArgs({ task: "brief", model: "cliproxyapi/kimi-k3" }).slice(6, 8), ["--worktree", "current"]);
+  assert.deepEqual(orcaWorkerStartArgs({ task: "brief", model: "cliproxyapi/kimi-k3" }).slice(6, 8), ["--worktree", "new-child"]);
+  assert.equal(orcaWorktreeSelector("root"), "current");
+  assert.equal(orcaWorktreeSelector("current"), "current");
+  assert.equal(orcaWorktreeSelector("path:/tmp/wt"), "path:/tmp/wt");
+  assert.equal(orcaWorktreeSelector(undefined), "new-child");
+});
+
+test("the Orca host mapping documents the new-child default and root override", () => {
+  const mapping = hostMappingDocument("pistack", "t3");
+  assert.match(mapping, /by default the worker starts in a new child worktree/);
+  assert.ok(mapping.includes('pass `worktree: "root"` (mapped to Orca\'s'));
 });
 
 test("Windows batch launcher quotes safe values and refuses cmd metacharacters", async () => {

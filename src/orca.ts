@@ -24,8 +24,13 @@ export function orcaCliCommand(env: NodeJS.ProcessEnv = process.env): string {
   return "orca";
 }
 
+export function orcaWorktreeSelector(value: string | undefined): string {
+  const worktree = value?.trim() || "new-child";
+  return worktree === "root" ? "current" : worktree;
+}
+
 export function orcaWorkerStartArgs(params: OrcaDelegateParams): string[] {
-  const worktree = params.worktree?.trim() || "current";
+  const worktree = orcaWorktreeSelector(params.worktree);
   const args = [
     "orchestration",
     "worker-start",

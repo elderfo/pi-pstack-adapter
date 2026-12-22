@@ -46,7 +46,7 @@ process.stdout.write(JSON.stringify({ ok: true, result: { dispatchId: "d-123", t
   delete env.FAKE_ORCA_FAIL;
 
   const receipt = await runOrcaDelegate(
-    { task: "The brief\nsecond line", model: "cliproxyapi/kimi-k3", effort: "high", worktree: "current" },
+    { task: "The brief\nsecond line", model: "cliproxyapi/kimi-k3", effort: "high" },
     { cwd: root, env, platform: process.platform },
   );
   assert.match(receipt, /^Orca worker started\./);
@@ -65,7 +65,7 @@ process.stdout.write(JSON.stringify({ ok: true, result: { dispatchId: "d-123", t
     "--agent",
     "pi",
     "--worktree",
-    "current",
+    "new-child",
     "--spec-file",
     "-",
     "--json",

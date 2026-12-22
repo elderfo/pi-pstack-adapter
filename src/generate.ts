@@ -606,10 +606,11 @@ function orcaSection(namespace: string): string {
 - Tool restrictions: \`${ORCA_DELEGATE_TOOL}\` cannot restrict tools. State a read-only or
   no-commit rule in \`task\`, after the line that names the agent prompt file, so it is the last
   instruction the child reads.
-- Worktree: the worker starts in \`current\`, the workspace that holds this session. Pass
-  \`worktree\` and \`name\` in the call to choose another Orca worktree, such as \`new-child\`
-  with a short name for parallel edits, or \`path:<absolute path>\` for an existing checkout.
-  A new worktree starts from the last commit, so uncommitted edits are not in it.
+- Worktree: by default the worker starts in a new child worktree (\`new-child\`) nested under
+  this agent's workspace, not in the coordinator root. Pass \`name\` for its worktree name. To
+  use the coordinator root workspace instead, pass \`worktree: "root"\` (mapped to Orca's
+  \`current\`); to use another existing worktree, pass \`path:<absolute path>\` or another Orca
+  selector. A new worktree starts from the last commit, so uncommitted edits are not in it.
 - Never use \`agent\` on \`${ORCA_DELEGATE_TOOL}\` for a pstack agent; it has no named agents.
   A child that starts agents of its own uses \`${ORCA_DELEGATE_TOOL}\` too, in its inherited
   Orca environment.`;

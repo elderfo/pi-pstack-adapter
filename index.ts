@@ -277,7 +277,7 @@ export default function (pi: ExtensionAPI) {
             description: `Thinking level: ${THINKING_LEVELS.join(", ")}. A role reference sets it from the role; pass it only to lower the level.`,
           }),
         ),
-        worktree: Type.Optional(Type.String({ description: "Orca worktree selector: `current` by default, an existing selector such as `path:<dir>`, or `new-child` or `new-top-level`." })),
+        worktree: Type.Optional(Type.String({ description: "Orca worktree selector: `new-child` by default, a new child worktree under the calling agent's workspace. Pass `root` or `current` for the coordinator root workspace, `path:<dir>` for an existing worktree, or `new-top-level` for a separate top-level worktree." })),
         name: Type.Optional(Type.String({ description: "Name for a new Orca worktree." })),
         taskTitle: Type.Optional(Type.String({ description: "Short title for the Orca Task." })),
       }),

@@ -622,13 +622,16 @@ and `taskTitle`. A `pstack:<role>` model reference becomes the role's provider/m
 way. Orca needs an exact `provider/id` model id, so the adapter blocks a bare id, an effort
 without a model, and an inexact id under a model filter.
 `orca_delegate` runs `orca orchestration worker-start --environment local --agent pi --worktree
-current --spec-file - --json`, writes the brief to stdin, and returns Orca's start receipt. Orca
-runs the Pi worker in the background and wakes the parent when it reports. The CLI comes from
-`ORCA_CLI_COMMAND`, then `orca-dev` when `ORCA_DEV_REPO_ROOT` is set, then `orca`. Orca tells a
-worker to start no helper workers unless its task asks, so the host mapping gives an Orca brief
+new-child --spec-file - --json`, writes the brief to stdin, and returns Orca's start receipt. A
+new child worktree nests under the calling agent's workspace; `worktree: "root"` maps to Orca's
+`current` coordinator/root workspace, and existing selectors such as `path:<dir>` pass through.
+Orca runs the Pi worker in the background and wakes the parent when it reports. The CLI comes
+from `ORCA_CLI_COMMAND`, then `orca-dev` when `ORCA_DEV_REPO_ROOT` is set, then `orca`. Orca tells
+a worker to start no helper workers unless its task asks, so the host mapping gives an Orca brief
 the same permission rule as T3.
 On 2026-12-22 an E2E run on Linux host `tyr` with Orca 1.4.317 and Pi 1.10.0 proved it end to
-end. A supervised Pi worker on the nixos worktree (`task_9a82ef49e827`, terminal
+end before the default worktree changed to `new-child` (it then used `current`). A supervised Pi
+worker on the nixos worktree (`task_9a82ef49e827`, terminal
 `term_d61ec324-11c3-4463-8f8b-5450e1d05092`) applied the generated `pistack-poteto-mode` skill,
 called `pstack_adapter check pistack-poteto-mode`, which selected `orca_delegate`, and delegated
 once with `model: "pstack:general"`. `orca_delegate` started child worker `task_b99b35b89831`
