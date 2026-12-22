@@ -615,22 +615,30 @@ tools the model may call, and forbids any companion it could not trace to T3 Cod
 
 The adapter registers `orca_delegate` only when it sees an Orca environment marker, such as
 `ORCA_PANE_KEY`, `ORCA_AGENT_PANE`, `ORCA_TERMINAL_HANDLE`, `ORCA_AGENT_SESSION_ID`, or
-`ORCA_STRUCTURED_SESSION`. Outside Orca the tool is absent and resolution
+`ORCA_AGENT_LAUNCH_TOKEN`. Outside Orca the tool is absent and resolution
 falls back to the next provider. The tool accepts `task`, `model`, `effort`, `worktree`, `name`,
-and `taskTitle`. A `pstack:<role>` model reference becomes the role's provider/model id in
+`repo`, and `taskTitle`. A `pstack:<role>` model reference becomes the role's provider/model id in
 `model` and its thinking level in `effort`; a concrete id with a `:level` suffix is split the same
 way. Orca needs an exact `provider/id` model id, so the adapter blocks a bare id, an effort
 without a model, and an inexact id under a model filter.
-`orca_delegate` runs `orca orchestration worker-start --environment local --agent pi --worktree
-new-child --spec-file - --json`, writes the brief to stdin, and returns Orca's start receipt. A
-new child worktree nests under the calling agent's workspace; `worktree: "root"` maps to Orca's
-`current` coordinator/root workspace, and existing selectors such as `path:<dir>` pass through.
+`orca_delegate` runs `orca orchestration worker-start --environment local --agent pi
+--worktree=<selector> --spec-file=- --json`, writes the brief to stdin, and returns Orca's start
+receipt. In a Git worktree the default selector is `new-child`, nested under the calling agent's
+workspace; in an Orca folder workspace it is `current`, the caller's workspace, unless a repo
+selector is passed with `new-child`. `worktree: "root"` resolves to the project's main Git
+checkout (`path:<dir>`) and stays `current` in a folder workspace; existing selectors such as
+`path:<dir>` pass through. `name` and `repo` are creation-only for `new-child`/`new-top-level`;
+older Orca servers require `name`. The Windows launcher refuses to interpolate values that
+`cmd.exe` would expand for Orca's `.cmd` launcher. A missing or malformed start receipt is
+reported as an unknown worker outcome rather than success, and failure output keeps Orca's
+error message, IDs, next step, and recovery commands.
 Orca runs the Pi worker in the background and wakes the parent when it reports. The CLI comes
 from `ORCA_CLI_COMMAND`, then `orca-dev` when `ORCA_DEV_REPO_ROOT` is set, then `orca`. Orca tells
 a worker to start no helper workers unless its task asks, so the host mapping gives an Orca brief
 the same permission rule as T3.
 On 2026-12-22 an E2E run on Linux host `tyr` with Orca 1.4.317 and Pi 1.10.0 proved it end to
-end before the default worktree changed to `new-child` (it then used `current`). A supervised Pi
+end before the default worktree changed to `new-child` (it then used `current`); the new default
+and root resolution have unit and integration coverage but have not been run live yet. A supervised Pi
 worker on the nixos worktree (`task_9a82ef49e827`, terminal
 `term_d61ec324-11c3-4463-8f8b-5450e1d05092`) applied the generated `pistack-poteto-mode` skill,
 called `pstack_adapter check pistack-poteto-mode`, which selected `orca_delegate`, and delegated

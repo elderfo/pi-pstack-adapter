@@ -112,8 +112,9 @@ run the subagents:
 - **Orca.** When Pi runs inside an Orca-managed terminal, chat, or worker, the adapter adds an
   `orca_delegate` tool. Workflows start supervised Orca workers with `--agent pi` and pass the
   role's model and effort. Workers start in a new child worktree nested under the calling agent's
-  workspace by default; pass `worktree: "root"` to use the coordinator's root workspace instead.
-  Orca wakes the parent when workers report back. Orca has no named agents, so a child reads the
+  workspace by default in Git worktrees; folder workspaces stay in the caller's workspace unless
+  you pass `new-child` with a `repo`. Pass `worktree: "root"` for the project's main Git checkout
+  instead. Orca wakes the parent when workers report back. Orca has no named agents, so a child reads the
   pstack agent's prompt file. Outside an Orca-managed session the tool is not registered and the
   adapter falls back to the next provider.
 - **pi-subagents.** Outside Orca and T3 Code, install `pi-subagents`. The pstack agents appear as

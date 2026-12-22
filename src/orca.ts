@@ -1,4 +1,5 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { dirname, resolve } from "node:path";
 
 export interface OrcaDelegateParams {
   readonly task: string;
@@ -6,6 +7,7 @@ export interface OrcaDelegateParams {
   readonly effort?: string;
   readonly worktree?: string;
   readonly name?: string;
+  readonly repo?: string;
   readonly taskTitle?: string;
 }
 
@@ -16,6 +18,11 @@ export interface OrcaDelegateOptions {
   readonly signal?: AbortSignal;
 }
 
+export interface OrcaWorktreeContext {
+  readonly rootSelector?: string;
+  readonly folderWorkspace?: boolean;
+}
+
 /** Resolve the Orca CLI the same way Orca's own agent skills do. */
 export function orcaCliCommand(env: NodeJS.ProcessEnv = process.env): string {
   const configured = env.ORCA_CLI_COMMAND?.trim();
@@ -24,13 +31,19 @@ export function orcaCliCommand(env: NodeJS.ProcessEnv = process.env): string {
   return "orca";
 }
 
-export function orcaWorktreeSelector(value: string | undefined): string {
-  const worktree = value?.trim() || "new-child";
-  return worktree === "root" ? "current" : worktree;
+export function orcaWorktreeSelector(value: string | undefined, context: OrcaWorktreeContext = {}): string {
+  const requested = value?.trim();
+  if (requested === "root") return context.rootSelector ?? "current";
+  if (requested) return requested;
+  return context.folderWorkspace ? "current" : "new-child";
 }
 
-export function orcaWorkerStartArgs(params: OrcaDelegateParams): string[] {
-  const worktree = orcaWorktreeSelector(params.worktree);
+export function orcaWorkerStartArgs(params: OrcaDelegateParams, context: OrcaWorktreeContext = {}): string[] {
+  const worktree = orcaWorktreeSelector(params.worktree, context);
+  const createsWorktree = worktree === "new-child" || worktree === "new-top-level";
+  if (!createsWorktree && (params.name?.trim() || params.repo?.trim())) {
+    throw new Error("Orca accepts `name` and `repo` only with worktree `new-child` or `new-top-level`.");
+  }
   const args = [
     "orchestration",
     "worker-start",
@@ -38,23 +51,31 @@ export function orcaWorkerStartArgs(params: OrcaDelegateParams): string[] {
     "local",
     "--agent",
     "pi",
-    "--worktree",
-    worktree,
-    "--spec-file",
-    "-",
+    `--worktree=${worktree}`,
+    "--spec-file=-",
     "--json",
   ];
-  if (params.model?.trim()) args.push("--model", params.model.trim());
-  if (params.effort?.trim()) args.push("--effort", params.effort.trim());
-  if (params.name?.trim()) args.push("--name", params.name.trim());
-  if (params.taskTitle?.trim()) args.push("--task-title", params.taskTitle.trim());
+  const add = (flag: string, value: string | undefined) => {
+    const trimmed = value?.trim();
+    if (trimmed) args.push(`${flag}=${trimmed}`);
+  };
+  add("--model", params.model);
+  add("--effort", params.effort);
+  add("--name", params.name);
+  add("--repo", params.repo);
+  add("--task-title", params.taskTitle);
   return args;
 }
 
 export function formatOrcaStartReceipt(stdout: string): string {
   const parsed = parseObject(stdout);
-  const result = parsed && isRecord(parsed.result) ? parsed.result : undefined;
-  if (!result) return stdout.trim() || "Orca worker started.";
+  const result = parsed && parsed.ok === true && isRecord(parsed.result) ? parsed.result : undefined;
+  if (!result || typeof result.dispatchId !== "string" || result.dispatchId === "") {
+    const detail = stdout.trim();
+    throw new Error(
+      `Orca returned no recognizable start receipt${detail ? `: ${detail}` : ""}. The worker outcome is unknown; inspect Orca before starting another worker.`,
+    );
+  }
   const run = isRecord(result.run) && typeof result.run.id === "string" ? result.run.id : result.runId;
   const fields: Array<[string, unknown]> = [
     ["dispatch", result.dispatchId],
@@ -66,10 +87,12 @@ export function formatOrcaStartReceipt(stdout: string): string {
     ["effort", result.effort],
     ["terminal", result.terminal],
     ["workspace", result.workspace],
+    ["failedStage", result.failedStage],
+    ["lastError", result.lastError],
     ["warning", result.warning],
     ["next", result.next],
   ];
-  const lines = ["Orca worker started."];
+  const lines = [result.state === "ready" ? "Orca worker started." : "Orca worker start recorded."];
   for (const [label, value] of fields) {
     if (value === undefined || value === null || value === "") continue;
     lines.push(`${label}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
@@ -77,12 +100,13 @@ export function formatOrcaStartReceipt(stdout: string): string {
   return lines.join("\n");
 }
 
-export function runOrcaDelegate(params: OrcaDelegateParams, options: OrcaDelegateOptions): Promise<string> {
+export async function runOrcaDelegate(params: OrcaDelegateParams, options: OrcaDelegateOptions): Promise<string> {
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
+  const worktree = await worktreeContext(params.worktree, options.cwd, env, options.signal);
   const command = orcaCliCommand(env);
-  const args = orcaWorkerStartArgs(params);
-  return new Promise((resolve, reject) => {
+  const args = orcaWorkerStartArgs(params, worktree);
+  return new Promise((resolvePromise, reject) => {
     let settled = false;
     const finish = (action: () => void) => {
       if (settled) return;
@@ -121,18 +145,97 @@ export function runOrcaDelegate(params: OrcaDelegateParams, options: OrcaDelegat
     child.on("close", (code, signal) => {
       finish(() => {
         const parsed = parseObject(stdout);
-        const ok = code === 0 && (!parsed || parsed.ok !== false);
-        if (!ok) {
+        if (code !== 0 || (parsed && parsed.ok === false)) {
           reject(new Error(describeOrcaFailure(parsed, stderr, code, signal)));
           return;
         }
-        const receipt = formatOrcaStartReceipt(stdout);
-        const note = stderr.trim();
-        resolve(note ? `${receipt}\n${note}` : receipt);
+        try {
+          const receipt = formatOrcaStartReceipt(stdout);
+          const note = stderr.trim();
+          resolvePromise(note ? `${receipt}\n${note}` : receipt);
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
       });
     });
     child.stdin.on("error", () => {});
     child.stdin.end(params.task, "utf8");
+  });
+}
+
+async function worktreeContext(
+  requested: string | undefined,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  signal: AbortSignal | undefined,
+): Promise<OrcaWorktreeContext> {
+  const value = requested?.trim();
+  if (value && value !== "root") return {};
+  const git = await inspectGitWorktree(cwd, env, signal);
+  if (git.kind === "repo") {
+    const root = dirname(resolve(cwd, git.commonDir));
+    return { rootSelector: `path:${root}` };
+  }
+  if (git.kind === "unavailable") {
+    if (value === "root") {
+      throw new Error(
+        `Could not resolve \`worktree: "root"\` because git is unavailable (${git.reason}). Pass an explicit \`path:<dir>\` or \`current\` instead.`,
+      );
+    }
+    return {};
+  }
+  return { folderWorkspace: true };
+}
+
+type GitWorktreeInfo =
+  | { readonly kind: "repo"; readonly commonDir: string }
+  | { readonly kind: "not-repo" }
+  | { readonly kind: "unavailable"; readonly reason: string };
+
+function inspectGitWorktree(cwd: string, env: NodeJS.ProcessEnv, signal: AbortSignal | undefined): Promise<GitWorktreeInfo> {
+  return new Promise((resolvePromise) => {
+    let settled = false;
+    const finish = (info: GitWorktreeInfo) => {
+      if (settled) return;
+      settled = true;
+      resolvePromise(info);
+    };
+    let child;
+    try {
+      child = spawn("git", ["-C", cwd, "rev-parse", "--git-common-dir"], {
+        cwd,
+        env,
+        stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true,
+        ...(signal ? { signal } : {}),
+      });
+    } catch (error) {
+      finish({ kind: "unavailable", reason: error instanceof Error ? error.message : String(error) });
+      return;
+    }
+    let stdout = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.on("error", (error: NodeJS.ErrnoException) => {
+      finish({
+        kind: "unavailable",
+        reason: error.code === "ENOENT" ? "git is not on PATH" : error.message,
+      });
+    });
+    child.on("close", (code) => {
+      const commonDir = stdout.trim();
+      if (code === 0 && commonDir !== "") {
+        finish({ kind: "repo", commonDir });
+        return;
+      }
+      if (code === 128) {
+        finish({ kind: "not-repo" });
+        return;
+      }
+      finish({ kind: "unavailable", reason: code === null ? "git was terminated" : `git exited ${code}` });
+    });
   });
 }
 
@@ -188,18 +291,48 @@ function describeOrcaFailure(
   signal: NodeJS.Signals | null,
 ): string {
   const result = parsed && isRecord(parsed.result) ? parsed.result : undefined;
+  const error = parsed && isRecord(parsed.error) ? parsed.error : undefined;
+  const errorData = error && isRecord(error.data) ? error.data : undefined;
   const message =
-    (result && typeof result.lastError === "string" ? result.lastError : undefined) ??
-    (result && typeof result.message === "string" ? result.message : undefined) ??
-    (parsed && typeof parsed.message === "string" ? parsed.message : undefined);
-  const stage = result && typeof result.failedStage === "string" ? result.failedStage : undefined;
-  const next = result && typeof result.next === "string" ? result.next : undefined;
-  const detail = message ?? stderr.trim() ?? "";
+    stringValue(result?.lastError) ??
+    stringValue(result?.message) ??
+    stringValue(error?.message) ??
+    stringValue(parsed?.message) ??
+    stderr.trim();
+  const stage = stringValue(result?.failedStage) ?? stringValue(result?.stage);
+  const ids = [
+    ["dispatch", result?.dispatchId ?? errorData?.dispatchId],
+    ["task", result?.taskId ?? errorData?.taskId],
+    ["run", result?.runId ?? (isRecord(result?.run) ? result.run.id : undefined) ?? errorData?.runId],
+  ].flatMap(([label, value]) => (typeof value === "string" && value !== "" ? [`${label} ${value}`] : []));
+  const next = stringValue(result?.next) ?? stringValue(errorData?.next);
+  const recovery = [
+    ...stringList(result?.recovery),
+    ...stringList(result?.nextCommands),
+    ...stringList(errorData?.nextCommands),
+  ].filter((value) => value !== next);
   const status = signal ? `signal ${signal}` : `exit ${code ?? "unknown"}`;
-  const parts = [`Orca could not start the worker (${stage ? `${stage}, ` : ""}${status})`];
-  if (detail) parts[0] += `: ${detail}`;
-  if (next) parts.push(next);
-  return parts.join("\n");
+  const lines = [`Orca could not start the worker (${stage ? `${stage}, ` : ""}${status})${message ? `: ${message}` : ""}`];
+  if (ids.length > 0) lines.push(`Ids: ${ids.join(", ")}`);
+  if (next) lines.push(next);
+  for (const entry of recovery) lines.push(`Recovery: ${entry}`);
+  return lines.join("\n");
+}
+
+function stringValue(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+}
+
+function stringList(value: unknown): string[] {
+  if (typeof value === "string") return value.trim() === "" ? [] : [value.trim()];
+  if (Array.isArray(value)) {
+    return value.flatMap((entry) => {
+      if (typeof entry === "string") return entry.trim() === "" ? [] : [entry.trim()];
+      return typeof entry === "object" && entry !== null ? [JSON.stringify(entry)] : [];
+    });
+  }
+  if (isRecord(value)) return [JSON.stringify(value)];
+  return [];
 }
 
 function parseObject(text: string): Record<string, unknown> | undefined {

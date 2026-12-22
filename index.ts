@@ -277,8 +277,14 @@ export default function (pi: ExtensionAPI) {
             description: `Thinking level: ${THINKING_LEVELS.join(", ")}. A role reference sets it from the role; pass it only to lower the level.`,
           }),
         ),
-        worktree: Type.Optional(Type.String({ description: "Orca worktree selector: `new-child` by default, a new child worktree under the calling agent's workspace. Pass `root` or `current` for the coordinator root workspace, `path:<dir>` for an existing worktree, or `new-top-level` for a separate top-level worktree." })),
-        name: Type.Optional(Type.String({ description: "Name for a new Orca worktree." })),
+        worktree: Type.Optional(
+          Type.String({
+            description:
+              "Orca worktree selector. In a Git worktree, defaults to `new-child` (a child worktree under this agent's workspace); in a folder workspace, defaults to `current`. Pass `current` for this agent's workspace, `root` for the project's main Git checkout, `path:<dir>` for another existing worktree, or `new-child`/`new-top-level` with optional `repo` for a new worktree.",
+          }),
+        ),
+        name: Type.Optional(Type.String({ description: "Name for a new worktree (`new-child` or `new-top-level` only). Older Orca servers require it." })),
+        repo: Type.Optional(Type.String({ description: "Orca repo selector for a new worktree from a folder workspace or multi-repo project (`--repo`; creation only)." })),
         taskTitle: Type.Optional(Type.String({ description: "Short title for the Orca Task." })),
       }),
       async execute(_toolCallId, params, signal, _onUpdate, ctx) {

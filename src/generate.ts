@@ -532,7 +532,8 @@ export const T3_DELEGATION_ALLOWED_LINE = "You may start agents with `delegate_t
 export const ORCA_DELEGATION_ALLOWED_LINE = "You may start agents with `orca_delegate` for <workflow>, as the pstack adapter's host mapping says, and pass this permission on only to a child that runs a workflow that delegates. Start no agents for anything else.";
 export const T3_DELEGATION_DENIED_LINE = "Do the work yourself, and start no agents.";
 
-export const T3_WORKTREE_HANDOFF_RULE = `Uncommitted edits in worktree children: \`delegate_task\` cannot copy files into a
+function worktreeHandoffRule(tool: string, host: string): string {
+  return `Uncommitted edits in worktree children: \`${tool}\` cannot copy files into a
   child's worktree before it starts, so when a step says to copy uncommitted changes into each
   worktree, as \`interrogate\` does, or a worktree child needs the parent's uncommitted edits, hand
   them over as a patch in a folder Git ignores. Add \`.work/\` to the exclude file as the Project
@@ -548,8 +549,12 @@ export const T3_WORKTREE_HANDOFF_RULE = `Uncommitted edits in worktree children:
   do not change it while children may still apply it. Keep each candidate's output, such as an
   arena candidate's artifact or an adversary's repro, in the child's own worktree, and have the
   child report its absolute path, or under the parent's \`.work/<slug>/candidate-<n>/\`, passed by
-  its absolute path. Never use \`/tmp\` for a candidate on T3, including the arena fallback
+  its absolute path. Never use \`/tmp\` for a candidate on ${host}, including the arena fallback
   \`/tmp/arena-<slug>/candidate-<n>/\`.`;
+}
+
+export const T3_WORKTREE_HANDOFF_RULE = worktreeHandoffRule("delegate_task", "T3");
+export const ORCA_WORKTREE_HANDOFF_RULE = worktreeHandoffRule("orca_delegate", "Orca");
 
 function nestedPermissionRule(namespace: string, opening: string, allowedLine: string): string {
   return `Permission to delegate: ${opening}, so a child that runs a workflow that delegates needs that
@@ -606,11 +611,15 @@ function orcaSection(namespace: string): string {
 - Tool restrictions: \`${ORCA_DELEGATE_TOOL}\` cannot restrict tools. State a read-only or
   no-commit rule in \`task\`, after the line that names the agent prompt file, so it is the last
   instruction the child reads.
-- Worktree: by default the worker starts in a new child worktree (\`new-child\`) nested under
-  this agent's workspace, not in the coordinator root. Pass \`name\` for its worktree name. To
-  use the coordinator root workspace instead, pass \`worktree: "root"\` (mapped to Orca's
-  \`current\`); to use another existing worktree, pass \`path:<absolute path>\` or another Orca
-  selector. A new worktree starts from the last commit, so uncommitted edits are not in it.
+- Worktree: in a Git worktree the worker starts in a new child worktree (\`new-child\`) nested
+  under this agent's workspace. In an Orca folder workspace it stays in the caller's workspace
+  (\`current\`) by default; to create a child there, pass \`worktree: "new-child"\` with a
+  \`repo\` selector. \`worktree: "current"\` uses this agent's existing workspace;
+  \`worktree: "root"\` resolves to the project's main Git checkout (in a folder workspace it
+  stays at \`current\`); \`path:<absolute path>\` and other Orca selectors pass through.
+  \`name\` and \`repo\` apply only to new worktrees; newer Orca servers name an unnamed
+  worktree for you, while older servers require \`name\`.
+- ${ORCA_WORKTREE_HANDOFF_RULE}
 - Never use \`agent\` on \`${ORCA_DELEGATE_TOOL}\` for a pstack agent; it has no named agents.
   A child that starts agents of its own uses \`${ORCA_DELEGATE_TOOL}\` too, in its inherited
   Orca environment.`;

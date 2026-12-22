@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { HOST_PRECEDENCE, CLOSING_PRECEDENCE, ORCA_DELEGATION_ALLOWED_LINE, T3_DELEGATION_ALLOWED_LINE, T3_DELEGATION_DENIED_LINE, T3_WORKTREE_HANDOFF_RULE, hostMappingDocument, wrapper } from "../src/generate.ts";
+import { HOST_PRECEDENCE, CLOSING_PRECEDENCE, ORCA_DELEGATION_ALLOWED_LINE, ORCA_WORKTREE_HANDOFF_RULE, T3_DELEGATION_ALLOWED_LINE, T3_DELEGATION_DENIED_LINE, T3_WORKTREE_HANDOFF_RULE, hostMappingDocument, wrapper } from "../src/generate.ts";
 import { entryFor } from "../src/registry.ts";
 
 const mapping = hostMappingDocument("pistack", "t3");
@@ -74,16 +74,24 @@ test("the T3 and Orca sections tell a parent to allow their delegation tool in a
   assert.equal(T3_DELEGATION_DENIED_LINE, "Do the work yourself, and start no agents.");
 });
 
-test("the T3 section hands uncommitted edits to worktree children as a .work/ patch and bans /tmp candidate paths", () => {
+test("the T3 and Orca sections hand uncommitted edits to worktree children as a .work/ patch and ban /tmp candidate paths", () => {
   for (const backend of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const document = hostMappingDocument("pistack", backend);
-    const section = document.split(/^### /m).find((part) => part.startsWith("T3 Code: `mcp__t3-code__delegate_task`")) ?? "";
-    const rules = section.split("\n- ").filter((bullet) => bullet.startsWith("Uncommitted edits in worktree children:"));
-    assert.equal(rules.length, 1, `one handoff rule for ${backend}`);
-    const rule = (rules[0] ?? "").replace(/\s+/g, " ");
-    assert.equal(rule, T3_WORKTREE_HANDOFF_RULE.replace(/\s+/g, " "), backend);
-    assert.ok(section.indexOf("Uncommitted edits in worktree children:") > section.indexOf('use `isolation: "worktree"`'), "it follows the worktree rule");
-    assert.equal(document.split("Uncommitted edits in worktree children:").length, 2, `only the T3 section carries it in ${backend}`);
+    for (const [heading, expected] of [
+      ["T3 Code: `mcp__t3-code__delegate_task`", T3_WORKTREE_HANDOFF_RULE],
+      ["Orca: `orca_delegate`", ORCA_WORKTREE_HANDOFF_RULE],
+    ] as const) {
+      const section = document.split(/^### /m).find((part) => part.startsWith(heading)) ?? "";
+      const rules = section.split("\n- ").filter((bullet) => bullet.startsWith("Uncommitted edits in worktree children:"));
+      assert.equal(rules.length, 1, `one handoff rule for ${heading} in ${backend}`);
+      const rule = (rules[0] ?? "").replace(/\s+/g, " ");
+      assert.equal(rule, expected.replace(/\s+/g, " "), `${heading} ${backend}`);
+    }
+    const t3 = document.split(/^### /m).find((part) => part.startsWith("T3 Code: `mcp__t3-code__delegate_task`")) ?? "";
+    assert.ok(t3.indexOf("Uncommitted edits in worktree children:") > t3.indexOf('use `isolation: "worktree"`'), "the T3 rule follows the worktree rule");
+    const orca = document.split(/^### /m).find((part) => part.startsWith("Orca: `orca_delegate`")) ?? "";
+    assert.ok(orca.indexOf("Uncommitted edits in worktree children:") > orca.indexOf("- Worktree:"), "the Orca rule follows the worktree rule");
+    assert.equal(document.split("Uncommitted edits in worktree children:").length, 3, `only the T3 and Orca sections carry it in ${backend}`);
   }
   const rule = T3_WORKTREE_HANDOFF_RULE.replace(/\s+/g, " ");
   assert.match(rule, /Add `\.work\/` to the exclude file as the Project store row says/);
@@ -92,6 +100,10 @@ test("the T3 section hands uncommitted edits to worktree children as a .work/ pa
   assert.match(rule, /untracked files that Git does not ignore are all in it and the real index is not touched/);
   assert.match(rule, /make this the first step of each child's `task`, with the patch's absolute path: "Before anything else, run `git apply <absolute path of changes\.patch>` in your worktree/);
   assert.match(rule, /Never use `\/tmp` for a candidate on T3, including the arena fallback `\/tmp\/arena-<slug>\/candidate-<n>\/`\.$/);
+  const orcaRule = ORCA_WORKTREE_HANDOFF_RULE.replace(/\s+/g, " ");
+  assert.match(orcaRule, /`orca_delegate` cannot copy files into a child's worktree/);
+  assert.match(orcaRule, /Never use `\/tmp` for a candidate on Orca/);
+  assert.doesNotMatch(orcaRule, /delegate_task|on T3/);
 });
 
 test("the host mapping defers T3 GitHub writes to host instructions and gh, and keeps pull_request_read", () => {

@@ -85,6 +85,7 @@ test("Orca environment markers are detected without mistaking the CLI override o
   assert.equal(inOrcaEnvironment({}), false);
   assert.equal(inOrcaEnvironment({ ORCA_PI_STATUS_OWNED: "1234" }), false);
   assert.equal(inOrcaEnvironment({ ORCA_CLI_COMMAND: "/opt/orca/bin/orca" }), false);
+  assert.equal(inOrcaEnvironment({ ORCA_STRUCTURED_SESSION: "1" }), false);
   for (const key of ORCA_ENV_KEYS) {
     assert.equal(inOrcaEnvironment({ [key]: "set" }), true, key);
   }
@@ -200,7 +201,7 @@ test("Orca CLI resolution and worker-start arguments match Orca's Pi worker inte
   assert.equal(orcaCliCommand({}), "orca");
 
   assert.deepEqual(
-    orcaWorkerStartArgs({ task: "brief", model: "cliproxyapi/kimi-k3", effort: "high", worktree: "new-child", name: "candidate", taskTitle: "Candidate" }),
+    orcaWorkerStartArgs({ task: "brief", model: "cliproxyapi/kimi-k3", effort: "high", worktree: "new-child", name: "candidate", taskTitle: "--Candidate" }),
     [
       "orchestration",
       "worker-start",
@@ -208,32 +209,47 @@ test("Orca CLI resolution and worker-start arguments match Orca's Pi worker inte
       "local",
       "--agent",
       "pi",
-      "--worktree",
-      "new-child",
-      "--spec-file",
-      "-",
+      "--worktree=new-child",
+      "--spec-file=-",
       "--json",
-      "--model",
-      "cliproxyapi/kimi-k3",
-      "--effort",
-      "high",
-      "--name",
-      "candidate",
-      "--task-title",
-      "Candidate",
+      "--model=cliproxyapi/kimi-k3",
+      "--effort=high",
+      "--name=candidate",
+      "--task-title=--Candidate",
     ],
   );
-  assert.deepEqual(orcaWorkerStartArgs({ task: "brief", model: "cliproxyapi/kimi-k3" }).slice(6, 8), ["--worktree", "new-child"]);
-  assert.equal(orcaWorktreeSelector("root"), "current");
+  assert.deepEqual(orcaWorkerStartArgs({ task: "brief", model: "cliproxyapi/kimi-k3" }).slice(6, 8), ["--worktree=new-child", "--spec-file=-"]);
+  assert.deepEqual(
+    orcaWorkerStartArgs({ task: "brief", worktree: "new-child", name: "n", repo: "id:r" }),
+    [
+      "orchestration",
+      "worker-start",
+      "--environment",
+      "local",
+      "--agent",
+      "pi",
+      "--worktree=new-child",
+      "--spec-file=-",
+      "--json",
+      "--name=n",
+      "--repo=id:r",
+    ],
+  );
+  assert.throws(() => orcaWorkerStartArgs({ task: "brief", worktree: "current", name: "n" }), /accepts `name` and `repo` only with worktree `new-child`/);
+  assert.equal(orcaWorktreeSelector("root", { rootSelector: "path:/main" }), "path:/main");
+  assert.equal(orcaWorktreeSelector("root", { folderWorkspace: true }), "current");
   assert.equal(orcaWorktreeSelector("current"), "current");
   assert.equal(orcaWorktreeSelector("path:/tmp/wt"), "path:/tmp/wt");
   assert.equal(orcaWorktreeSelector(undefined), "new-child");
+  assert.equal(orcaWorktreeSelector(undefined, { folderWorkspace: true }), "current");
 });
 
-test("the Orca host mapping documents the new-child default and root override", () => {
+test("the Orca host mapping documents the new-child default, folder fallback, and root override", () => {
   const mapping = hostMappingDocument("pistack", "t3");
-  assert.match(mapping, /by default the worker starts in a new child worktree/);
-  assert.ok(mapping.includes('pass `worktree: "root"` (mapped to Orca\'s'));
+  assert.match(mapping, /in a Git worktree the worker starts in a new child worktree/);
+  assert.match(mapping, /In an Orca folder workspace it stays in the caller's workspace/);
+  assert.ok(mapping.includes('worktree: "root"` resolves to the project\'s main Git checkout'));
+  assert.match(mapping, /name` and `repo` apply only to new worktrees/);
 });
 
 test("Windows batch launcher quotes safe values and refuses cmd metacharacters", async () => {
@@ -244,7 +260,7 @@ test("Windows batch launcher quotes safe values and refuses cmd metacharacters",
   assert.throws(() => windowsBatchCommandLine("orca.cmd", ["--name", "bad%PATH%"]), /cmd\.exe would expand/);
   await assert.rejects(
     runOrcaDelegate(
-      { task: "x", model: "cliproxyapi/kimi-k3", name: "bad%PATH%" },
+      { task: "x", model: "cliproxyapi/kimi-k3", worktree: "new-child", name: "bad%PATH%" },
       { cwd: "/tmp", env: { ORCA_PANE_KEY: "pane:token", ORCA_CLI_COMMAND: "orca.cmd" }, platform: "win32" },
     ),
     /cmd\.exe would expand/,
@@ -276,5 +292,8 @@ test("the Orca receipt keeps the dispatch identity and reports warnings for the 
   assert.match(text, /model: cliproxyapi\/kimi-k3/);
   assert.match(text, /effort: high/);
   assert.match(text, /next: End your turn\./);
-  assert.equal(formatOrcaStartReceipt(""), "Orca worker started.");
+  assert.throws(() => formatOrcaStartReceipt(""), /no recognizable start receipt.*outcome is unknown/);
+  assert.throws(() => formatOrcaStartReceipt(JSON.stringify({ ok: true, result: { state: "ready" } })), /no recognizable start receipt/);
+  assert.throws(() => formatOrcaStartReceipt(JSON.stringify({ ok: false, result: {} })), /no recognizable start receipt/);
+  assert.match(formatOrcaStartReceipt(JSON.stringify({ ok: true, result: { dispatchId: "d-2", state: "outcome_unknown" } })), /^Orca worker start recorded\./);
 });
