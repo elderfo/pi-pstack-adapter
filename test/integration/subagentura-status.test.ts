@@ -37,8 +37,8 @@ test("the status report names pi-subagentura as the active backend and its place
       cacheRoot: join(root, "cache"),
       bootstrapped: false,
     });
-  assert.match(report("subagentura"), /\| delegation order \| subagentura, then t3, then pi-subagents \|/);
+  assert.match(report("subagentura"), /\| delegation order \| subagentura, then t3, then orca, then pi-subagents \|/);
   assert.match(report("subagentura"), /\| delegation \| subagentura \(pi-subagentura, `subagent_isolated`\) \|/);
-  assert.match(report("t3"), /\| delegation order \| t3, then pi-subagents, then subagentura \|/);
+  assert.match(report("t3"), /\| delegation order \| t3, then orca, then pi-subagents, then subagentura \|/);
   assert.match(report("t3"), /\| delegation \| subagentura \(pi-subagentura, `subagent_isolated`\) \|/);
 });

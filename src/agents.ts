@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { DELEGATION_BACKENDS, T3_DELEGATE_TOOL } from "./delegation.ts";
+import { DELEGATION_BACKENDS, ORCA_DELEGATE_TOOL, T3_DELEGATE_TOOL } from "./delegation.ts";
 import { PARALLEL_WORKFLOW, parallelWorkflowTasks } from "./route.ts";
 import type { DelegationProvider, Diagnostic, GeneratedAgent } from "./types.ts";
 
@@ -98,19 +98,19 @@ export function unregisteredAgentDiagnostics(
 ): Diagnostic[] {
   return unregistered.map((agent) => {
     const promptPath = join(promptsDir, `${agent.generatedName}.md`);
-    if (backend === "t3" || backend === "subagentura") {
-      const children = backend === "t3" ? "T3 Code children" : "pi-subagentura children";
+    if (backend !== undefined && backend !== "pi-subagents") {
+      const active = DELEGATION_BACKENDS[backend];
       return {
         level: "info",
         resource: `agent:${agent.upstreamName}`,
-        message: `\`${agent.generatedName}\` is not a named agent here. ${children} run it by reading ${promptPath} as their system prompt.`,
+        message: `\`${agent.generatedName}\` is not a named agent here. ${active.label} children run it by reading ${promptPath} as their system prompt.`,
       };
     }
     return {
       level: "warning",
       resource: `agent:${agent.upstreamName}`,
       message: `No installed delegation provider accepted \`${agent.generatedName}\` as a named agent, so pstack workflows cannot delegate to it through \`subagent\`.`,
-      action: `Install a provider that owns ${RUNTIME_AGENT_REGISTER_EVENT}, for example \`pi install npm:pi-subagents\`, or run Pi inside T3 Code, whose \`${T3_DELEGATE_TOOL}\` loads the agent from ${promptPath}.`,
+      action: `Install a provider that owns ${RUNTIME_AGENT_REGISTER_EVENT}, for example \`pi install npm:pi-subagents\`, run Pi inside T3 Code, whose \`${T3_DELEGATE_TOOL}\` loads the agent from ${promptPath}, or run Pi inside an Orca-managed session, whose \`${ORCA_DELEGATE_TOOL}\` starts a worker that loads the agent from ${promptPath}.`,
     };
   });
 }

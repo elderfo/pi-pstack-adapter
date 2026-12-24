@@ -1,10 +1,12 @@
 import { splitModelSpec } from "./config.ts";
 import {
+  ORCA_DELEGATE_TOOL,
   SUBAGENTURA_INTERACTIVE_TOOL,
   SUBAGENTURA_SPAWN_TOOLS,
   SUBAGENTURA_WORKFLOW_TOOL,
   SUBAGENT_TOOL,
   T3_DELEGATE_TOOL,
+  orcaCanAddress,
   subagenturaCanAddress,
 } from "./delegation.ts";
 import { safeEcho } from "./echo.ts";
@@ -30,6 +32,7 @@ export function gateDelegation(toolName: string, input: unknown, context: GateCo
   if (!isRestricting(context.filter)) return ALLOW;
   const args = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
   if (toolName === T3_DELEGATE_TOOL) return gateT3(args, context);
+  if (toolName === ORCA_DELEGATE_TOOL) return gateOrca(args, context);
   if (toolName === SUBAGENT_TOOL) return gateSubagent(args, context);
   if (SUBAGENTURA_SPAWN_TOOLS.includes(toolName)) return gateSubagentura(toolName, args, context);
   if (toolName === SUBAGENTURA_WORKFLOW_TOOL && context.subagenturaWorkflow !== false) {
@@ -39,6 +42,21 @@ export function gateDelegation(toolName: string, input: unknown, context: GateCo
     );
   }
   return ALLOW;
+}
+
+function gateOrca(args: Record<string, unknown>, context: GateContext): GateDecision {
+  const filter = context.filter as ModelFilter;
+  if (typeof args.model !== "string" || args.model.trim() === "") {
+    return block(
+      "`orca_delegate` names no model, so its Orca worker starts on Pi's own configured model, which the adapter cannot check. Pass an allowed `model`.",
+      filter,
+    );
+  }
+  const model = args.model.trim();
+  if (!orcaCanAddress(splitModelSpec(model).model)) {
+    return block(`\`orca_delegate\` asks for ${safeEcho(model)}; Orca needs an exact \`provider/id\` Pi model id with a \`/\`.`, filter);
+  }
+  return checkModel(model, "`orca_delegate`", { ...context, filter });
 }
 
 function gateSubagentura(toolName: string, args: Record<string, unknown>, context: GateContext): GateDecision {

@@ -9,11 +9,13 @@ import { registerDelegationActivation } from "./src/activation.ts";
 import { registerAgents, registeredAgentDiagnostics, renameBareAgents, unregisteredAgentDiagnostics, type RuntimeRegistration } from "./src/agents.ts";
 import {
   DEFAULT_DELEGATION,
+  ORCA_DELEGATE_TOOL,
   SUBAGENTURA_SPAWN_TOOLS,
   SUBAGENTURA_WORKFLOW_TOOL,
   SUBAGENT_TOOL,
   T3_DELEGATE_TOOL,
   type ToolPresence,
+  delegationHost,
   gatesSubagenturaWorkflow,
 } from "./src/delegation.ts";
 import {
@@ -26,6 +28,7 @@ import {
   sessionFilterFromEntries,
 } from "./src/filter.ts";
 import { gateDelegation } from "./src/gate.ts";
+import { runOrcaDelegate } from "./src/orca.ts";
 import { applyRewrite, routeDelegation } from "./src/route.ts";
 import { checkPrerequisites, detectCapabilities, type ToolDescriptor } from "./src/capabilities.ts";
 import {
@@ -254,6 +257,42 @@ export default function (pi: ExtensionAPI) {
       return { content: [{ type: "text", text }], details: {} };
     },
   });
+
+  if (delegationHost().orca) {
+    pi.registerTool({
+      name: ORCA_DELEGATE_TOOL,
+      label: "Orca delegate",
+      description:
+        "Start a supervised Orca worker running the Pi agent for one pstack delegation. Only available inside an Orca-managed session. Pass `task` with the full child brief and `model` as `pstack:<role>` (or a concrete `provider/id`). Orca runs the worker in the background and wakes this session when it reports back.",
+      parameters: Type.Object({
+        task: Type.String({ description: "Full brief for the child. A pstack agent's brief starts with the line that tells the child to read its agent prompt file." }),
+        model: Type.Optional(
+          Type.String({
+            description:
+              "`pstack:<role>` for a pstack model role, or a concrete `provider/id` model. The adapter replaces a role reference with the role's model and thinking before starting the Orca worker.",
+          }),
+        ),
+        effort: Type.Optional(
+          Type.String({
+            description: `Thinking level: ${THINKING_LEVELS.join(", ")}. A role reference sets it from the role; pass it only to lower the level.`,
+          }),
+        ),
+        worktree: Type.Optional(
+          Type.String({
+            description:
+              "Orca worktree selector. In a Git worktree, defaults to `new-child` (a child worktree under this agent's workspace); in a folder workspace, defaults to `current`. Pass `current` for this agent's workspace, `root` for the project's main Git checkout, `path:<dir>` for another existing worktree, or `new-child`/`new-top-level` with optional `repo` for a new worktree.",
+          }),
+        ),
+        name: Type.Optional(Type.String({ description: "Name for a new worktree (`new-child` or `new-top-level` only). Older Orca servers require it." })),
+        repo: Type.Optional(Type.String({ description: "Orca repo selector for a new worktree from a folder workspace or multi-repo project (`--repo`; creation only)." })),
+        taskTitle: Type.Optional(Type.String({ description: "Short title for the Orca Task." })),
+      }),
+      async execute(_toolCallId, params, signal, _onUpdate, ctx) {
+        const text = await runOrcaDelegate(params, { cwd: ctx.cwd, signal });
+        return { content: [{ type: "text", text }], details: {} };
+      },
+    });
+  }
 
   registerCommands(commandNamespace);
 
@@ -507,7 +546,7 @@ export default function (pi: ExtensionAPI) {
       sessionFilter = filter;
       pi.appendEntry(FILTER_ENTRY_TYPE, filter ? { filter } : { cleared: true });
       const origin = activeFilter(sessionFilter, savedFilter);
-      return `${filter ? "This session's model filter is set" : "This session's model filter is cleared"}. Filter in force: ${describeOrigin(origin)}. It applies to every \`delegate_task\`, \`subagent\`, and pi-subagentura call in this session, and is not saved to a config file.`;
+      return `${filter ? "This session's model filter is set" : "This session's model filter is cleared"}. Filter in force: ${describeOrigin(origin)}. It applies to every \`delegate_task\`, \`orca_delegate\`, \`subagent\`, and pi-subagentura call in this session, and is not saved to a config file.`;
     }
     const path = configPath(scope, ctx);
     updateConfigFile(path, { modelFilter: filter });
@@ -605,7 +644,7 @@ function namespaceWithoutProjectLayer(): string {
   }
 }
 
-const DELEGATION_TOOL_NAMES: ReadonlySet<string> = new Set([T3_DELEGATE_TOOL, SUBAGENT_TOOL, ...SUBAGENTURA_SPAWN_TOOLS, SUBAGENTURA_WORKFLOW_TOOL]);
+const DELEGATION_TOOL_NAMES: ReadonlySet<string> = new Set([T3_DELEGATE_TOOL, ORCA_DELEGATE_TOOL, SUBAGENT_TOOL, ...SUBAGENTURA_SPAWN_TOOLS, SUBAGENTURA_WORKFLOW_TOOL]);
 
 const SESSION_SCOPE_ONLY_FILTER =
   "Only `set_filter` takes `scope: \"session\"`. `set_model` and `set_source` write a config file, so pass `scope: \"user\"` or `scope: \"project\"`.";

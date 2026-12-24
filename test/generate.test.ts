@@ -408,12 +408,12 @@ test("every upstream role line maps to an adapter role, so no delegate falls bac
 test("both delegation backends pass the nested delegation rule down to every child", () => {
   const root = makeTempDir("host-mapping-nested");
   const pluginDir = writePluginFixture(root, { skills: [{ name: "unslop", body: "b\n" }] });
-  for (const delegation of ["t3", "pi-subagents", "subagentura"] as const) {
+  for (const delegation of ["t3", "orca", "pi-subagents", "subagentura"] as const) {
     const result = run({ pluginDir, cacheRoot: join(root, `cache-${delegation}`), delegation });
     const mapping = readFileSync(join(result.outDir, "adapter", "host-mapping.md"), "utf8");
     const sections = mapping.split(/^### /m).slice(1);
 
-    assert.equal(sections.length, 3, delegation);
+    assert.equal(sections.length, 4, delegation);
     for (const section of sections) {
       const heading = section.split("\n")[0] ?? "";
       assert.match(section, /every agent that delegates, a child included, gives each new child an\s+explicit role/, heading);
@@ -453,7 +453,7 @@ test("the host mapping covers the default models and setup marker new in pstack 
 });
 
 test("the host mapping names the Gemini 4 Neon xhigh panel slug new in pstack 0.15.46, and that slug's level does not change a configured seat", () => {
-  for (const delegation of ["t3", "pi-subagents"] as const) {
+  for (const delegation of ["t3", "orca", "pi-subagents"] as const) {
     const mapping = hostMappingDocument("pistack", delegation);
     const row = mapping.split("\n").find((line) => line.startsWith("| `claude-opus-5-5-xhigh-fast`")) ?? "";
 
@@ -468,7 +468,7 @@ test("the host mapping names the Gemini 4 Neon xhigh panel slug new in pstack 0.
 });
 
 test("the host mapping covers the worker kickoff, the agent model line, and the speed and level rules new in pstack 0.15.43", () => {
-  for (const delegation of ["t3", "pi-subagents"] as const) {
+  for (const delegation of ["t3", "orca", "pi-subagents"] as const) {
     const mapping = hostMappingDocument("pistack", delegation);
     const rowFor = (start: string) => mapping.split("\n").find((line) => line.startsWith(start)) ?? "";
 
@@ -635,8 +635,9 @@ test("a delegation wrapper names T3 delegate_task first and the subagents loader
 
   const check = delegating.indexOf('call the `pstack_adapter` tool with `action: "check"` and `skill: "pistack-arena"`');
   const t3 = delegating.indexOf("1. T3 Code's `mcp__t3-code__delegate_task`");
-  const fallback = delegating.indexOf("2. pi-subagents' `subagent`. If it is missing and `subagents_enable` is present, call `subagents_enable({})` first");
-  assert.ok(check >= 0 && t3 > check && fallback > t3, "the resolved tool is read from check, then T3, then pi-subagents");
+  const orca = delegating.indexOf("2. Orca's `orca_delegate`");
+  const fallback = delegating.indexOf("3. pi-subagents' `subagent`. If it is missing and `subagents_enable` is present, call `subagents_enable({})` first");
+  assert.ok(check >= 0 && t3 > check && orca > t3 && fallback > orca, "the resolved tool is read from check, then T3, then Orca, then pi-subagents");
   assert.match(delegating, /Use only that tool and the companion tools the report allows, even when another delegation tool is in your tools/);
   assert.ok(fallback < delegating.indexOf("Spawn candidates."), "the delegation note must precede the upstream body");
   assert.equal(inline.includes("subagents_enable"), false);
@@ -653,7 +654,7 @@ test("a pi-subagents preference reverses the order in wrappers and the host mapp
   const wrapper = readFileSync(join(subagents.skillsDir, "pistack-arena", "SKILL.md"), "utf8");
   assert.ok(wrapper.indexOf("1. pi-subagents' `subagent`") < wrapper.indexOf("2. T3 Code's"));
   const mapping = readFileSync(join(subagents.outDir, "adapter", "host-mapping.md"), "utf8");
-  assert.match(mapping, /first usable tool in the configured order, `subagent`, then `mcp__t3-code__delegate_task`, then `subagent_isolated`\./);
+  assert.match(mapping, /first usable tool in the configured order, `subagent`, then `mcp__t3-code__delegate_task`, then `orca_delegate`, then `subagent_isolated`\./);
   assert.match(mapping, /Use only the backend the adapter resolved/);
   assert.ok(mapping.indexOf("### pi-subagents") < mapping.indexOf("### T3 Code"));
 });

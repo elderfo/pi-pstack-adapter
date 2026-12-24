@@ -3,6 +3,31 @@ import type { DelegationProvider } from "./types.ts";
 
 export const T3_BRIDGE_ENV = "T3_PI_MCP_EXTENSION_PATH";
 
+/**
+ * Orca exports identity and hook variables into every terminal, chat, and worker it starts.
+ * The adapter checks these before it registers or selects its Orca delegation tool.
+ */
+export const ORCA_ENV_KEYS = [
+  "ORCA_PANE_KEY",
+  "ORCA_AGENT_PANE",
+  "ORCA_TERMINAL_HANDLE",
+  "ORCA_AGENT_SESSION_ID",
+  "ORCA_AGENT_LAUNCH_TOKEN",
+  "ORCA_AGENT_LAUNCH",
+  "ORCA_AGENT_HOOK_ENDPOINT",
+] as const;
+
+export function inOrcaEnvironment(env: NodeJS.ProcessEnv = process.env): boolean {
+  return ORCA_ENV_KEYS.some((key) => (env[key] ?? "").trim() !== "");
+}
+
+export const ORCA_DELEGATE_TOOL = "orca_delegate";
+
+export function orcaCanAddress(model: string): boolean {
+  const slash = model.indexOf("/");
+  return slash > 0 && slash < model.length - 1;
+}
+
 export const SUBAGENT_TOOL = "subagent";
 export const SUBAGENT_LOADER = "subagents_enable";
 
@@ -47,6 +72,14 @@ export const DELEGATION_BACKENDS: Readonly<Record<DelegationProvider, Delegation
     requiredParameters: ["task", "target", "mode"],
     roleArgument: '`target: { providerInstanceId: "pi", model: "pstack:<role>" }`',
   },
+  "orca": {
+    id: "orca",
+    label: "Orca",
+    tool: ORCA_DELEGATE_TOOL,
+    companions: [],
+    requiredParameters: ["task", "model", "effort"],
+    roleArgument: '`model: "pstack:<role>"` on the call, which the adapter turns into `model` and `effort`',
+  },
   "pi-subagents": {
     id: "pi-subagents",
     label: "pi-subagents",
@@ -65,7 +98,7 @@ export const DELEGATION_BACKENDS: Readonly<Record<DelegationProvider, Delegation
   },
 };
 
-export const DELEGATION_PROVIDERS: readonly DelegationProvider[] = ["t3", "pi-subagents", "subagentura"];
+export const DELEGATION_PROVIDERS: readonly DelegationProvider[] = ["t3", "orca", "pi-subagents", "subagentura"];
 export const DEFAULT_DELEGATION: DelegationProvider = "t3";
 
 export function isDelegationProvider(value: unknown): value is DelegationProvider {
@@ -89,11 +122,12 @@ export function callableTool<T extends ToolPresence>(tools: readonly T[], name: 
 
 export interface DelegationHost {
   readonly t3BridgePath?: string;
+  readonly orca?: boolean;
   readonly platform?: NodeJS.Platform;
 }
 
 export function delegationHost(env: NodeJS.ProcessEnv = process.env): DelegationHost {
-  return { t3BridgePath: env[T3_BRIDGE_ENV] || undefined, platform: process.platform };
+  return { t3BridgePath: env[T3_BRIDGE_ENV] || undefined, orca: inOrcaEnvironment(env), platform: process.platform };
 }
 
 export type DelegationResolution =
@@ -117,6 +151,12 @@ export function resolveDelegation(
     if (backend.id === "t3" && !fromT3Bridge(tool, host)) {
       problems.push(
         `The \`${backend.tool}\` tool was not registered by T3 Code's bridge, so the adapter ignores it. T3 Code sets ${T3_BRIDGE_ENV} to the bridge it launches.`,
+      );
+      continue;
+    }
+    if (backend.id === "orca" && !host.orca) {
+      problems.push(
+        `The \`${backend.tool}\` tool only runs inside an Orca-managed session, because Orca supplies the caller identity and CLI environment it needs.`,
       );
       continue;
     }

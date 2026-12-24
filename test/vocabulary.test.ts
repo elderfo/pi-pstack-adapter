@@ -6,7 +6,7 @@ import { CURSOR_TERMS, mappedCursorNames, vocabularyDiagnostics, type CursorTerm
 const file = (skill: string, text: string, path = "SKILL.md"): SkillMarkdown => ({ skill, path, text });
 
 test("every Cursor term has a host mapping row that names it in the Cursor column, for both backend orders", () => {
-  for (const delegation of ["t3", "pi-subagents"] as const) {
+  for (const delegation of ["t3", "orca", "pi-subagents"] as const) {
     const column = mappedCursorNames(hostMappingDocument("pistack", delegation));
     for (const term of CURSOR_TERMS) {
       const rows = column.filter((cell) => cell.includes(term.key));

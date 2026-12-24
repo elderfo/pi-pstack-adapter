@@ -10,7 +10,15 @@ import {
   joinModelSpec,
   splitModelSpec,
 } from "./config.ts";
-import { SUBAGENTURA_INTERACTIVE_TOOL, SUBAGENTURA_SPAWN_TOOLS, SUBAGENT_TOOL, T3_DELEGATE_TOOL, subagenturaCanAddress } from "./delegation.ts";
+import {
+  ORCA_DELEGATE_TOOL,
+  SUBAGENTURA_INTERACTIVE_TOOL,
+  SUBAGENTURA_SPAWN_TOOLS,
+  SUBAGENT_TOOL,
+  T3_DELEGATE_TOOL,
+  orcaCanAddress,
+  subagenturaCanAddress,
+} from "./delegation.ts";
 import { safeEcho } from "./echo.ts";
 import type { ModelFilter } from "./filter.ts";
 import { parentProblem, resolveRole } from "./pools.ts";
@@ -95,6 +103,7 @@ const UNCHANGED: RouteDecision = { kind: "unchanged" };
 export async function routeDelegation(toolName: string, input: unknown, context: RouteContext): Promise<RouteDecision> {
   if (!isRecord(input)) return UNCHANGED;
   if (toolName === T3_DELEGATE_TOOL) return routeT3(input, context);
+  if (toolName === ORCA_DELEGATE_TOOL) return routeOrca(input, context);
   if (toolName === SUBAGENT_TOOL) return routeSubagent(input, context);
   if (SUBAGENTURA_SPAWN_TOOLS.includes(toolName)) return routeSubagentura(toolName, input, context);
   return UNCHANGED;
@@ -327,6 +336,108 @@ async function routeSubagent(args: Record<string, unknown>, context: RouteContex
     changed = true;
   }
   return changed ? { kind: "rewrite", input: next } : UNCHANGED;
+}
+
+async function routeOrca(args: Record<string, unknown>, context: RouteContext): Promise<RouteDecision> {
+  const next = structuredClone(args);
+  let changed = false;
+  let requested: ThinkingLevel | undefined;
+  if (typeof next.effort === "string") {
+    const trimmed = next.effort.trim();
+    if (trimmed === "") {
+      delete next.effort;
+      changed = true;
+    } else if (!isThinkingLevel(trimmed)) {
+      return {
+        kind: "block",
+        reason: blockReason(
+          "`orca_delegate` `effort`",
+          safeEcho(next.effort),
+          `\`effort\` is not one of ${THINKING_LEVELS.map((level) => `\`${level}\``).join(", ")}. Use a level name, or lower a role with a \`:level\` suffix on the role reference instead.`,
+        ),
+      };
+    } else {
+      requested = trimmed;
+      if (next.effort !== trimmed) {
+        next.effort = trimmed;
+        changed = true;
+      }
+    }
+  } else if (next.effort !== undefined && next.effort !== null) {
+    return {
+      kind: "block",
+      reason: blockReason(
+        "`orca_delegate` `effort`",
+        safeEcho(next.effort),
+        `\`effort\` must be one of ${THINKING_LEVELS.map((level) => `\`${level}\``).join(", ")}.`,
+      ),
+    };
+  } else if (next.effort === null) {
+    delete next.effort;
+    changed = true;
+  }
+
+  const where = "`orca_delegate` `model`";
+  const request = parseModelRequest(next.model);
+  if (request.kind === "invalid") return { kind: "block", reason: blockReason(where, quoted(request), request.problem) };
+  if (request.kind === "concrete") {
+    if (typeof next.model === "string") {
+      const trimmed = next.model.trim();
+      const spec = splitModelSpec(trimmed);
+      const modelId = spec.thinking === undefined ? trimmed : spec.model;
+      if (modelId !== "" && !orcaCanAddress(modelId)) {
+        return {
+          kind: "block",
+          reason: blockReason(where, safeEcho(modelId), "Orca needs an exact `provider/id` Pi model id with a `/`. Pass `provider/model`, not a bare model id."),
+        };
+      }
+      if (spec.thinking !== undefined) {
+        next.model = modelId;
+        next.effort = effectiveThinking(requested, spec.thinking) ?? spec.thinking;
+        changed = true;
+      } else if (next.model !== modelId) {
+        next.model = modelId;
+        changed = true;
+      }
+    }
+    if (requested !== undefined && (next.model === undefined || next.model === null || (typeof next.model === "string" && next.model.trim() === ""))) {
+      return {
+        kind: "block",
+        reason: blockReason("`orca_delegate` `effort`", `\`${requested}\``, "Orca takes `--effort` only with `--model`, so pass the child's `model` role too."),
+      };
+    }
+    return changed ? { kind: "rewrite", input: next } : UNCHANGED;
+  }
+
+  const task = typeof next.task === "string" ? next.task : "";
+  const route = await routeReference(request, where, lowest(request.thinking, requested), task, context);
+  if (route.kind === "block") return route;
+  if (route.kind === "inherit") {
+    if (context.parentModel === undefined) {
+      delete next.model;
+      delete next.effort;
+    } else {
+      next.model = context.parentModel;
+      const thinking = lowest(lowest(request.thinking, requested), context.parentThinking);
+      if (thinking === undefined) delete next.effort;
+      else next.effort = thinking;
+    }
+    return { kind: "rewrite", input: next };
+  }
+  if (!orcaCanAddress(route.spec.model)) {
+    return {
+      kind: "block",
+      reason: blockReason(
+        where,
+        quoted(request),
+        `it resolves to \`${route.spec.model}\`, and Orca needs a Pi model id in \`provider/id\` form with a \`/\`. Use a role whose model has one.`,
+      ),
+    };
+  }
+  next.model = route.spec.model;
+  if (route.spec.thinking === undefined) delete next.effort;
+  else next.effort = route.spec.thinking;
+  return { kind: "rewrite", input: next };
 }
 
 async function routeSubagentura(toolName: string, args: Record<string, unknown>, context: RouteContext): Promise<RouteDecision> {

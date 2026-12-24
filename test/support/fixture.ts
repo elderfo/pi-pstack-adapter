@@ -1,5 +1,6 @@
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { after } from "node:test";
 import { join, relative } from "node:path";
 
 export interface FixtureSkill {
@@ -17,8 +18,18 @@ export interface FixtureOptions {
   readonly version?: string;
 }
 
+const fixtureDirs: string[] = [];
+
+after(() => {
+  for (const dir of fixtureDirs) {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
 export function makeTempDir(prefix: string): string {
-  return mkdtempSync(join(tmpdir(), `pistack-${prefix}-`));
+  const dir = mkdtempSync(join(tmpdir(), `pistack-${prefix}-`));
+  fixtureDirs.push(dir);
+  return dir;
 }
 
 export function writePluginFixture(root: string, options: FixtureOptions): string {
