@@ -116,24 +116,28 @@ run the subagents:
   `subagent_isolated` tool, so you need no second sub-agent extension. It has no named agents, so
   a child reads the pstack agent's prompt file instead.
 
+To install `pi-subagents`, run:
+
 ```bash
 pi install npm:pi-subagents
 ```
 
-For multiple-choice questions outside T3 Code, install one question tool. Either `pi-ask-user`:
+Outside T3 Code, you need one question tool for workflows that ask multiple-choice questions, from
+either `pi-ask-user` or `@juicesharp/rpiv-ask-user-question`. To install `pi-ask-user`, run:
 
 ```bash
 pi install npm:pi-ask-user
 ```
 
-Or `@juicesharp/rpiv-ask-user-question`:
+Or install `@juicesharp/rpiv-ask-user-question`:
 
 ```bash
 pi install npm:@juicesharp/rpiv-ask-user-question
 ```
 
-Inside T3 Code, which turns `ask_user` off, you need nothing extra: workflows put their questions in
-the agent's reply. `/pistack-status` says what answers questions in the session.
+Inside T3 Code, you do not need to install a question package. T3 Code turns `ask_user` off, so
+workflows put their questions in the agent's reply instead. Run `/pistack-status` to see how your
+session asks questions.
 
 When several subagent providers are available, the adapter uses T3 Code, then `pi-subagents`, then
 `pi-subagentura`. To prefer another one, set `"delegation"` in the adapter config to
