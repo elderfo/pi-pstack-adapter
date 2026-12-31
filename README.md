@@ -136,8 +136,8 @@ pi install npm:@juicesharp/rpiv-ask-user-question
 ```
 
 Inside T3 Code, you do not need to install a question package. T3 Code turns `ask_user` off, so
-workflows put their questions in the agent's reply instead. Run `/pistack-status` to see how your
-session asks questions.
+workflows put their questions in the agent's reply instead, unless the session has
+`ask_user_question`. Run `/pistack-status` to see how your session asks questions.
 
 When several subagent providers are available, the adapter uses T3 Code, then `pi-subagents`, then
 `pi-subagentura`. To prefer another one, set `"delegation"` in the adapter config to

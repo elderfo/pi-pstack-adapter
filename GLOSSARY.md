@@ -13,5 +13,5 @@ The capability that lets a session ask you structured multiple-choice questions.
 _Avoid_: question capability
 
 **Host mapping**:
-The table in a generated wrapper that tells the model what to do instead of a Cursor-only tool, path, or model slug.
+The generated table, linked from every wrapper, that tells the model what to do instead of a Cursor-only tool, path, or model slug.
 _Avoid_: mapping table, conversion table

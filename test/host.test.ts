@@ -528,7 +528,7 @@ test("the status report names both versions, the resolved commit, the tiers, and
   assert.match(report, /\| native \| 2 \| pistack-status, pistack-unslop \|/);
 });
 
-test("the status report says reply-routed questions met structured-question on the T3 host", () => {
+test("the status report says whether replies or ask_user_question met structured-question", () => {
   const root = makeTempDir("status-t3");
   const pluginDir = writePluginFixture(root, { skills: [{ name: "unslop", body: "b\n" }] });
   const source: ResolvedSource = { selection: { kind: "local", path: root }, trust: "local", checkoutDir: root, pluginDir };
@@ -547,6 +547,9 @@ test("the status report says reply-routed questions met structured-question on t
 
   const inT3 = renderStatus({ ...input, capabilities: detectCapabilities([T3_DELEGATE_TOOL], "t3", INSIDE_T3) });
   assert.match(inT3, /\| structured-question \| available \| structured multiple-choice questions to the user, met by reply-routed questions on the T3 Code host \(the session has no usable question tool\) \|/);
+
+  const rpiv = renderStatus({ ...input, capabilities: detectCapabilities([ASK_USER_QUESTION_TOOL], "t3", { platform: "linux" }) });
+  assert.match(rpiv, /\| structured-question \| available \| [^|]*, met by the `ask_user_question` tool \|/);
 
   const plain = renderStatus({ ...input, capabilities: detectCapabilities([], "t3", { platform: "linux" }) });
   assert.match(plain, /\| structured-question \| missing \| Install a structured question provider/);
