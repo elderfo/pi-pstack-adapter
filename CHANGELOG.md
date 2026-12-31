@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. release-please writes new entries from Conventional Commit PR titles.
 
+## [0.16.0](https://github.com/elderfo/pi-pstack-adapter/compare/v0.15.0...v0.16.0) (2026-12-31)
+
+
+### Features
+
+* **capabilities:** accept @juicesharp/rpiv-ask-user-question for questions ([#98](https://github.com/elderfo/pi-pstack-adapter/issues/98)) ([a1a4008](https://github.com/elderfo/pi-pstack-adapter/commit/a1a400893ce9335669f5e8f0cf83177bdd4fcdea))
+
 ## [0.15.0](https://github.com/elderfo/pi-pstack-adapter/compare/v0.14.3...v0.15.0) (2026-12-19)
 
 
