@@ -134,6 +134,12 @@ test("the host mapping protects T3 thread worktrees from worktree cleanup and re
   }
 });
 
+test("the host mapping names both structured-question tools", () => {
+  const row = rowFor("| `AskUserQuestion`, `AskQuestion`");
+  assert.match(row, /`ask_user` \(pi-ask-user\) or `ask_user_question` \(@juicesharp\/rpiv-ask-user-question\)/);
+  assert.match(row, /Call whichever question tool the session lists/);
+});
+
 test("PR event subscriptions depend on host tools, not the delegation backend", () => {
   for (const backend of ["t3", "pi-subagents"] as const) {
     const document = hostMappingDocument("pistack", backend);

@@ -23,6 +23,15 @@ const ASK_USER_TOOL = {
   sourceInfo: { source: "pi-ask-user" },
 };
 
+const ASK_USER_QUESTION_TOOL = {
+  name: "ask_user_question",
+  exposure: "model-only",
+  parameters: { properties: { questions: {} } },
+  sourceInfo: { source: "npm:@juicesharp/rpiv-ask-user-question" },
+};
+
+const MALFORMED_ASK_USER_QUESTION = { ...ASK_USER_QUESTION_TOOL, parameters: { properties: { question: {} } } };
+
 const SUBAGENT_TOOL = {
   name: "subagent",
   parameters: { properties: { agent: {}, task: {}, async: {}, model: {} } },
@@ -47,7 +56,7 @@ function generatedSkill(upstreamName: string): GeneratedSkill {
   };
 }
 
-test("on the T3 host with no ask_user tool, structured-question is met by reply-routed questions", () => {
+test("on the T3 host with no question tool, structured-question is met by reply-routed questions", () => {
   const status = questions(detectCapabilities([T3_DELEGATE_TOOL, { name: "read" }], "t3", INSIDE_T3));
   assert.equal(status?.available, true);
   assert.equal(status?.questionPath, "t3-reply");
@@ -61,7 +70,25 @@ test("ask_user still meets structured-question on the T3 host when a session has
   assert.equal(status?.provider, "pi-ask-user");
 });
 
-test("outside T3 with no ask_user tool, structured-question stays unmet", () => {
+test("ask_user_question meets structured-question on the T3 host when it is the only question tool", () => {
+  const status = questions(detectCapabilities([T3_DELEGATE_TOOL, ASK_USER_QUESTION_TOOL], "t3", INSIDE_T3));
+  assert.equal(status?.available, true);
+  assert.equal(status?.questionPath, "ask_user_question");
+  assert.equal(status?.provider, "npm:@juicesharp/rpiv-ask-user-question");
+});
+
+test("a malformed ask_user_question falls back to replies on the T3 host, and blocks outside it", () => {
+  const inT3 = questions(detectCapabilities([T3_DELEGATE_TOOL, MALFORMED_ASK_USER_QUESTION], "t3", INSIDE_T3));
+  assert.equal(inT3?.available, true);
+  assert.equal(inT3?.questionPath, "t3-reply");
+  assert.equal(inT3?.provider, "T3 Code reply");
+
+  const plain = questions(detectCapabilities([MALFORMED_ASK_USER_QUESTION], "t3", PLAIN_PI));
+  assert.equal(plain?.available, false);
+  assert.equal(plain?.questionPath, undefined);
+});
+
+test("outside T3 with no question tool, structured-question stays unmet", () => {
   const plain = questions(detectCapabilities([SUBAGENT_TOOL, { name: "read" }], "t3", PLAIN_PI));
   assert.equal(plain?.available, false);
   assert.equal(plain?.questionPath, undefined);
@@ -86,7 +113,7 @@ test("a T3-named tool from another extension, or a hidden one, does not prove th
   assert.equal(questions(detectCapabilities([unprefixed], "t3", INSIDE_T3))?.available, false);
 });
 
-test("check reports every structured-question skill ready in a T3 thread with no ask_user tool", () => {
+test("check reports every structured-question skill ready in a T3 thread with no question tool", () => {
   assert.ok(QUESTION_SKILLS.some(([name]) => name === "poteto-mode"));
   const statuses = detectCapabilities([T3_DELEGATE_TOOL], "t3", INSIDE_T3);
   for (const [name, entry] of QUESTION_SKILLS) {
@@ -105,7 +132,7 @@ test("check reports every structured-question skill ready in a T3 thread with no
   }
 });
 
-test("check still blocks a structured-question skill in plain Pi with no ask_user tool", () => {
+test("check still blocks a structured-question skill in plain Pi with no question tool", () => {
   const statuses = detectCapabilities([SUBAGENT_TOOL], "t3", PLAIN_PI);
   const skill = generatedSkill("poteto-mode");
   const report = checkPrerequisites(skill.capabilities, statuses, skill.executables, () => true);
@@ -116,18 +143,21 @@ test("check still blocks a structured-question skill in plain Pi with no ask_use
   assert.doesNotMatch(output, /reply-routed/);
 });
 
-test("a check with ask_user available gives no reply-routing instruction", () => {
-  const statuses = detectCapabilities([T3_DELEGATE_TOOL, ASK_USER_TOOL], "t3", INSIDE_T3);
-  const skill = generatedSkill("poteto-mode");
-  const report = checkPrerequisites(skill.capabilities, statuses, skill.executables, () => true);
-  const output = renderCheck(skill, entryFor("poteto-mode"), report, { questions: questions(statuses) });
-  assert.doesNotMatch(output, /reply-routed/);
+test("a check with either question tool available gives no reply-routing instruction", () => {
+  for (const tool of [ASK_USER_TOOL, ASK_USER_QUESTION_TOOL]) {
+    const statuses = detectCapabilities([T3_DELEGATE_TOOL, tool], "t3", INSIDE_T3);
+    const skill = generatedSkill("poteto-mode");
+    const report = checkPrerequisites(skill.capabilities, statuses, skill.executables, () => true);
+    const output = renderCheck(skill, entryFor("poteto-mode"), report, { questions: questions(statuses) });
+    assert.match(output, /Prerequisites satisfied/, tool.name);
+    assert.doesNotMatch(output, /reply-routed/, tool.name);
+  }
 });
 
-test("generated question steps tell a T3 agent to ask in its reply instead of calling ask_user", () => {
+test("generated question steps call the listed question tool, and ask in the reply in T3 Code only without one", () => {
   const mapping = hostMappingDocument("pistack", "t3");
   const row = mapping.split("\n").find((line) => line.startsWith("| `AskUserQuestion`")) ?? "";
-  assert.match(row, /the `ask_user` tool\. Inside T3 Code, which turns `ask_user` off, when `ask_user` is not in your tool list, put each question/);
+  assert.match(row, /Inside T3 Code, when it lists neither, put each question/);
   assert.match(row, /in your reply, with the options and your pick first, and end the turn/);
   assert.match(row, /typed question result/);
 
@@ -141,7 +171,8 @@ test("generated question steps tell a T3 agent to ask in its reply instead of ca
       adapterVersion: "test",
       body: "# Body\n\nUse AskUserQuestion to confirm.\n",
     });
-    assert.match(output, /Questions: outside T3 Code, ask with the `ask_user` tool\. Inside T3 Code, which turns `ask_user` off/, name);
+    const line = output.split("\n").find((candidate) => candidate.startsWith("Questions: ")) ?? "";
+    assert.match(line, /`ask_user` .*`ask_user_question` .*Inside T3 Code, when it lists neither, put each question/, name);
   }
 
   const noQuestions = wrapper({
@@ -153,5 +184,5 @@ test("generated question steps tell a T3 agent to ask in its reply instead of ca
     adapterVersion: "test",
     body: "# Body\n",
   });
-  assert.doesNotMatch(noQuestions, /Questions: outside T3 Code/);
+  assert.doesNotMatch(noQuestions, /^Questions: /m);
 });

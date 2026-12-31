@@ -332,9 +332,9 @@ function extraRoles(config: AdapterConfig): string[] {
 }
 
 function describeQuestionPath(capability: CapabilityStatus): string {
-  if (capability.questionPath === "ask_user") return ", met by the `ask_user` tool";
-  if (capability.questionPath === "t3-reply") return ", met by reply-routed questions on the T3 Code host (`ask_user` is off there)";
-  return "";
+  if (!capability.questionPath) return "";
+  if (capability.questionPath === "t3-reply") return ", met by reply-routed questions on the T3 Code host (the session has no usable question tool)";
+  return `, met by the \`${capability.questionPath}\` tool`;
 }
 
 function describeDelegation(capabilities: readonly CapabilityStatus[]): string {
@@ -407,7 +407,7 @@ export function renderCheck(
     );
   }
   if (skill.capabilities.includes("structured-question") && questions?.questionPath === "t3-reply") {
-    parts.push(`Questions: \`structured-question\` is met by reply-routed questions on the T3 Code host. ${T3_REPLY_QUESTION_RULE}`);
+    parts.push(`Questions: \`structured-question\` is met by reply-routed questions on the T3 Code host, so ${T3_REPLY_QUESTION_RULE}`);
   }
   if (panels && skill.tier !== "unsupported") parts.push(panels);
   if (policy && skill.capabilities.includes("delegation") && skill.tier !== "unsupported") parts.push(policy);
