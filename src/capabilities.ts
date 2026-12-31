@@ -7,7 +7,7 @@ import {
   parameterNames,
   resolveDelegation,
 } from "./delegation.ts";
-import type { CapabilityId, CapabilityStatus, DelegationProvider } from "./types.ts";
+import type { CapabilityId, CapabilityStatus, DelegationProvider, QuestionTool } from "./types.ts";
 
 export interface ToolDescriptor {
   readonly name: string;
@@ -17,7 +17,7 @@ export interface ToolDescriptor {
 }
 
 interface ToolCandidate {
-  readonly toolName: string;
+  readonly toolName: QuestionTool;
   readonly requiredParameters: readonly string[];
 }
 
@@ -52,7 +52,7 @@ export function detectCapabilities(
 
 function detectQuestions(tools: readonly ToolDescriptor[], host: DelegationHost): CapabilityStatus {
   const viaTool = detectTool(tools, QUESTION_PROBE);
-  if (viaTool.available) return { ...viaTool, questionPath: "ask_user" };
+  if (viaTool.available) return viaTool;
   if (onT3Host(tools, host)) {
     return {
       id: "structured-question",
@@ -93,7 +93,13 @@ function detectTool(tools: readonly ToolDescriptor[], probe: CapabilityProbe): C
     const properties = parameterNames(tool.parameters);
     const missing = candidate.requiredParameters.filter((name) => !properties.has(name));
     if (missing.length === 0) {
-      return { id: probe.id, available: true, provider: tool.sourceInfo?.source, recommendation: probe.recommendation };
+      return {
+        id: probe.id,
+        available: true,
+        provider: tool.sourceInfo?.source,
+        questionPath: candidate.toolName,
+        recommendation: probe.recommendation,
+      };
     }
     provider ??= tool.sourceInfo?.source;
     problems.push(`The \`${candidate.toolName}\` tool is present but does not accept ${missing.join(", ")}.`);

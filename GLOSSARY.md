@@ -9,7 +9,7 @@ A Pi extension that registers a callable tool letting a workflow ask the user st
 _Avoid_: ask tool, question extension
 
 **structured-question**:
-The capability that a session has a question provider. `pi-ask-user` (`ask_user`) and `@juicesharp/rpiv-ask-user-question` (`ask_user_question`) both provide it.
+The capability that a session can ask the user structured multiple-choice questions. `pi-ask-user` (`ask_user`) and `@juicesharp/rpiv-ask-user-question` (`ask_user_question`) both provide it. Inside T3 Code, a session with no usable question provider asks in the agent's reply instead.
 _Avoid_: question capability
 
 **Host mapping**:

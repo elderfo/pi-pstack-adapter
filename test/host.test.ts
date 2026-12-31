@@ -37,6 +37,7 @@ const ASK_USER_TOOL = {
 
 const ASK_USER_QUESTION_TOOL = {
   name: "ask_user_question",
+  exposure: "model-only",
   parameters: { properties: { questions: {} } },
   sourceInfo: { source: "@juicesharp/rpiv-ask-user-question" },
 };
@@ -89,6 +90,7 @@ test("a missing provider recommends a concrete install command", () => {
   assert.match(statuses[0]?.recommendation ?? "", /pi install npm:pi-subagents/);
   assert.match(statuses[1]?.recommendation ?? "", /pi install npm:pi-ask-user/);
   assert.match(statuses[1]?.recommendation ?? "", /pi install npm:@juicesharp\/rpiv-ask-user-question/);
+  assert.match(statuses[1]?.recommendation ?? "", /T3 Code/);
 });
 
 test("either question provider satisfies structured-question, by its own tool shape", () => {
@@ -105,6 +107,19 @@ test("either question provider satisfies structured-question, by its own tool sh
   assert.equal(askUserStatus?.available, false);
   assert.equal(askUserStatus?.provider, "pi-ask-user");
   assert.match(askUserStatus?.recommendation ?? "", /`ask_user` tool is present but does not accept options/);
+});
+
+test("a valid question tool wins over a malformed one, whichever is malformed", () => {
+  const badAskUser = { ...ASK_USER_TOOL, parameters: { properties: { question: {} } } };
+  const badRpiv = { ...ASK_USER_QUESTION_TOOL, parameters: { properties: { question: {} } } };
+  const rpiv = detectCapabilities([badAskUser, ASK_USER_QUESTION_TOOL])[1];
+  assert.deepEqual([rpiv?.available, rpiv?.provider, rpiv?.questionPath], [true, "@juicesharp/rpiv-ask-user-question", "ask_user_question"]);
+  const askUser = detectCapabilities([badRpiv, ASK_USER_TOOL])[1];
+  assert.deepEqual([askUser?.available, askUser?.provider, askUser?.questionPath], [true, "pi-ask-user", "ask_user"]);
+
+  const neither = detectCapabilities([badAskUser, badRpiv])[1];
+  assert.equal(neither?.available, false);
+  assert.match(neither?.recommendation ?? "", /`ask_user` tool is present but does not accept options\. The `ask_user_question` tool is present but does not accept questions\./);
 });
 
 test("a delegation tool that cannot select a model or run in the background does not satisfy the capability", () => {
@@ -531,7 +546,7 @@ test("the status report says reply-routed questions met structured-question on t
   };
 
   const inT3 = renderStatus({ ...input, capabilities: detectCapabilities([T3_DELEGATE_TOOL], "t3", INSIDE_T3) });
-  assert.match(inT3, /\| structured-question \| available \| structured multiple-choice questions to the user, met by reply-routed questions on the T3 Code host \(`ask_user` is off there\) \|/);
+  assert.match(inT3, /\| structured-question \| available \| structured multiple-choice questions to the user, met by reply-routed questions on the T3 Code host \(the session has no usable question tool\) \|/);
 
   const plain = renderStatus({ ...input, capabilities: detectCapabilities([], "t3", { platform: "linux" }) });
   assert.match(plain, /\| structured-question \| missing \| Install a structured question provider/);

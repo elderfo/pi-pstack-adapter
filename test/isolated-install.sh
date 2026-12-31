@@ -108,7 +108,9 @@ const cold = read("cold");
 check(cold.skills.length === 0, `cold run registered ${cold.skills.length} skills without bootstrap permission`);
 check(cold.commands.includes("pistack-status"), "adapter commands must exist even when bootstrap is refused");
 check(!cold.tools.includes("subagent"), "isolated config must not provide a delegation tool");
-check(!cold.tools.includes("ask_user"), "isolated config must not provide a structured question tool");
+for (const tool of ["ask_user", "ask_user_question"]) {
+  check(!cold.tools.includes(tool), `isolated config must not provide the structured question tool ${tool}`);
+}
 check(cold.tools.includes("pstack_adapter"), "the adapter tool must be registered");
 
 const warm = read("warm");

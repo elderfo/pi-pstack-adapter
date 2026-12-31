@@ -116,19 +116,26 @@ run the subagents:
   `subagent_isolated` tool, so you need no second sub-agent extension. It has no named agents, so
   a child reads the pstack agent's prompt file instead.
 
-For multiple-choice questions outside T3 Code, install either `pi-ask-user` or
-`@juicesharp/rpiv-ask-user-question`. Inside T3 Code, which turns `ask_user` off, you need nothing
-extra: workflows put their questions in the agent's reply. `/pistack-status` says what answers
-questions in the session.
-
 ```bash
 pi install npm:pi-subagents
+```
+
+For multiple-choice questions outside T3 Code, install one question tool. Either `pi-ask-user`:
+
+```bash
 pi install npm:pi-ask-user
-# or
+```
+
+Or `@juicesharp/rpiv-ask-user-question`:
+
+```bash
 pi install npm:@juicesharp/rpiv-ask-user-question
 ```
 
-When several providers are available, the adapter uses T3 Code, then `pi-subagents`, then
+Inside T3 Code, which turns `ask_user` off, you need nothing extra: workflows put their questions in
+the agent's reply. `/pistack-status` says what answers questions in the session.
+
+When several subagent providers are available, the adapter uses T3 Code, then `pi-subagents`, then
 `pi-subagentura`. To prefer another one, set `"delegation"` in the adapter config to
 `"pi-subagents"` or `"subagentura"`, or set `PISTACK_DELEGATION` to the same value.
 Restart Pi or run `/reload` after changing it. `/pistack-status` shows the order and the

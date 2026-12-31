@@ -89,7 +89,9 @@ export const CAPABILITY_LABELS: Readonly<Record<CapabilityId, string>> = {
 };
 
 export const T3_REPLY_QUESTION_RULE =
-  "Inside T3 Code, which turns `ask_user` off, when `ask_user` is not in your tool list, put each question a step asks the user, through `AskUserQuestion`, `AskQuestion`, or `ask_user`, in your reply, with the options and your pick first, and end the turn. In a T3 delegated child, that reply reaches the parent. When your harness defines a typed question result, such as a slackline engine coder's question result, return that instead.";
+  "put each question a step asks the user in your reply, with the options and your pick first, and end the turn. In a T3 delegated child, that reply reaches the parent. When your harness defines a typed question result, such as a slackline engine coder's question result, return that instead.";
+
+export const QUESTION_RULE = `Call whichever question tool the session lists, \`ask_user\` (pi-ask-user) or \`ask_user_question\` (@juicesharp/rpiv-ask-user-question). Inside T3 Code, when it lists neither, ${T3_REPLY_QUESTION_RULE}`;
 
 export const ADAPTER_OWNED = "(adapter-owned)";
 

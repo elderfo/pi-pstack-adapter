@@ -23,7 +23,9 @@ export type CapabilityId = "delegation" | "structured-question";
 
 export type DelegationProvider = "t3" | "pi-subagents" | "subagentura";
 
-export type QuestionPath = "ask_user" | "t3-reply";
+export type QuestionTool = "ask_user" | "ask_user_question";
+
+export type QuestionPath = QuestionTool | "t3-reply";
 
 export interface RegistryEntry {
   readonly tier: SupportTier;
