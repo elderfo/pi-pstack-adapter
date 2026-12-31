@@ -3,6 +3,7 @@ import {
   type DelegationHost,
   callableTool,
   delegationHost,
+  onT3Host,
   parameterNames,
   resolveDelegation,
 } from "./delegation.ts";
@@ -29,24 +30,39 @@ interface CapabilityProbe {
 const DELEGATION_RECOMMENDATION =
   "Run Pi inside T3 Code, whose `delegate_task` tool starts child agents, or install a delegation provider with background agents and model selection, for example `pi install npm:pi-subagents` or `pi install npm:pi-subagentura`.";
 
-const PROBES: readonly CapabilityProbe[] = [
-  {
-    id: "structured-question",
-    candidates: [
-      { toolName: "ask_user", requiredParameters: ["question", "options"] },
-      { toolName: "ask_user_question", requiredParameters: ["questions"] },
-    ],
-    recommendation:
-      "Install a structured question provider, for example `pi install npm:pi-ask-user` or `pi install npm:@juicesharp/rpiv-ask-user-question`.",
-  },
-];
+const QUESTION_PROBE: CapabilityProbe = {
+  id: "structured-question",
+  candidates: [
+    { toolName: "ask_user", requiredParameters: ["question", "options"] },
+    { toolName: "ask_user_question", requiredParameters: ["questions"] },
+  ],
+  recommendation:
+    "Install a structured question provider, for example `pi install npm:pi-ask-user` or `pi install npm:@juicesharp/rpiv-ask-user-question`, or run Pi inside T3 Code, where questions go in the reply.",
+};
+
+export const T3_REPLY_QUESTION_PROVIDER = "T3 Code reply";
 
 export function detectCapabilities(
   tools: readonly ToolDescriptor[],
   preferred: DelegationProvider = DEFAULT_DELEGATION,
   host: DelegationHost = delegationHost(),
 ): CapabilityStatus[] {
-  return [detectDelegation(tools, preferred, host), ...PROBES.map((probe) => detectTool(tools, probe))];
+  return [detectDelegation(tools, preferred, host), detectQuestions(tools, host)];
+}
+
+function detectQuestions(tools: readonly ToolDescriptor[], host: DelegationHost): CapabilityStatus {
+  const viaTool = detectTool(tools, QUESTION_PROBE);
+  if (viaTool.available) return { ...viaTool, questionPath: "ask_user" };
+  if (onT3Host(tools, host)) {
+    return {
+      id: "structured-question",
+      available: true,
+      provider: T3_REPLY_QUESTION_PROVIDER,
+      questionPath: "t3-reply",
+      recommendation: QUESTION_PROBE.recommendation,
+    };
+  }
+  return viaTool;
 }
 
 function detectDelegation(

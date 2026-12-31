@@ -14,6 +14,7 @@ export const T3_TOOL_PREFIX = "mcp__t3-code__";
 export const T3_DELEGATE_TOOL = `${T3_TOOL_PREFIX}delegate_task`;
 export const T3_STATUS_TOOL = `${T3_TOOL_PREFIX}task_status`;
 export const T3_CAPABILITIES_TOOL = `${T3_TOOL_PREFIX}orchestrator_capabilities`;
+export const T3_THREAD_READ_TOOL = `${T3_TOOL_PREFIX}t3_thread_read`;
 
 export const SUBAGENTURA_TOOL = "subagent_isolated";
 export const SUBAGENTURA_CONTEXT_TOOL = "subagent_with_context";
@@ -151,6 +152,12 @@ export function gatesSubagenturaWorkflow(tools: readonly ToolPresence[], host: D
   const provablyElsewhere = (workflow: ToolPresence) =>
     isolated.every((owner) => Boolean(workflow.sourceInfo?.path && owner.sourceInfo?.path) && !sameExtensionFile(workflow, owner, host));
   return workflows.length === 0 || !workflows.every(provablyElsewhere);
+}
+
+export function onT3Host(tools: readonly ToolPresence[], host: DelegationHost): boolean {
+  return tools.some(
+    (tool) => tool.name.startsWith(T3_TOOL_PREFIX) && tool.exposure !== "hidden" && fromT3Bridge(tool, host),
+  );
 }
 
 function fromT3Bridge(tool: ToolPresence, host: DelegationHost): boolean {

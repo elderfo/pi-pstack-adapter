@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { registerDelegationActivation } from "./src/activation.ts";
-import { registerAgents, renameBareAgents, unregisteredAgentDiagnostics, type RuntimeRegistration } from "./src/agents.ts";
+import { registerAgents, registeredAgentDiagnostics, renameBareAgents, unregisteredAgentDiagnostics, type RuntimeRegistration } from "./src/agents.ts";
 import {
   DEFAULT_DELEGATION,
   SUBAGENTURA_SPAWN_TOOLS,
@@ -59,8 +59,10 @@ import {
   renderPanels,
   renderStatus,
   shellDiagnostics,
+  t3ThinkingWarnings,
   type ShellState,
 } from "./src/status.ts";
+import { type ThinkingLookup, type ThinkingModel, t3PiProviderThinkingOptions } from "./src/thinking.ts";
 import { BootstrapRequiredError, resolveRefToCommit, resolveSource } from "./src/upstream.ts";
 import { normalizeRepo } from "./src/config.ts";
 import type { CapabilityStatus, Diagnostic, GeneratedAgent, GenerationResult, ResolvedSource } from "./src/types.ts";
@@ -138,15 +140,7 @@ export default function (pi: ExtensionAPI) {
     registrations = result.registrations;
     registeredAgents = result.registered;
     unregisteredAgents = result.unregistered;
-    const diagnostics: Diagnostic[] = [...result.diagnostics];
-    if (result.registrations.length > 0) {
-      diagnostics.push({
-        level: "info",
-        resource: "agents",
-        message: `${result.registrations.length} pstack agents registered with the installed delegation provider.`,
-      });
-    }
-    agentDiagnostics = diagnostics;
+    agentDiagnostics = result.diagnostics;
 
     for (const diagnostic of result.diagnostics) {
       if (ctx.hasUI && diagnostic.level === "error") ctx.ui.notify(`pstack adapter: ${diagnostic.message}`, "error");
@@ -339,8 +333,10 @@ export default function (pi: ExtensionAPI) {
           bootstrapped: state.bootstrapped,
           filter: activeFilter(sessionFilter, savedFilter),
           parentModel: parentModelOf(ctx),
+          thinkingLookup: thinkingLookupOf(ctx),
           runtimeDiagnostics: [
             ...agentDiagnostics,
+            ...registeredAgentDiagnostics(registeredAgents, delegation?.backend, state.generation.agentPromptsDir),
             ...unregisteredAgentDiagnostics(unregisteredAgents, delegation?.backend, state.generation.agentPromptsDir),
             ...shellDiagnostics(probedShellState(ctx, pi.getActiveTools())),
           ],
@@ -392,8 +388,10 @@ export default function (pi: ExtensionAPI) {
       checkPrerequisites(skill.capabilities, current, skill.executables, executables.has, shellProblems),
       {
         delegation: current.find((capability) => capability.id === "delegation"),
+        questions: current.find((capability) => capability.id === "structured-question"),
         panels: panels ? renderPanels(state.config, panels, { filter: filterOf(origin), parentModel }) : undefined,
         policy: renderModelPolicy(state.config, origin, parentModel),
+        thinking: t3ThinkingWarnings(state.config, current, thinkingLookupOf(ctx), panels ?? []),
         namespace: state.config.namespace,
       },
     );
@@ -614,6 +612,14 @@ const SESSION_SCOPE_ONLY_FILTER =
 
 function parentModelOf(ctx: ExtensionContext): string | undefined {
   return ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined;
+}
+
+function thinkingLookupOf(ctx: ExtensionContext): ThinkingLookup {
+  const models = new Map<string, ThinkingModel>(ctx.modelRegistry.getAvailable().map((model) => [`${model.provider}/${model.id}`, model]));
+  return (id) => {
+    const model = models.get(id);
+    return model ? t3PiProviderThinkingOptions(model) : undefined;
+  };
 }
 
 function resolveRegistryModel(ctx: ExtensionContext, model: string): string | undefined {
